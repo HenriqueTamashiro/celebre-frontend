@@ -1,0 +1,93 @@
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useApiResource } from "../../hooks/useApiResource";
+import { getProfile } from "../../services/auth";
+import { clearSession } from "../../services/session";
+import { initials } from "../../utils/celebration-format";
+import BrandLogo from "../brand-logo";
+import { CalendarIcon, ChatIcon, PeopleIcon, GridIcon, LogoutIcon, SparkleIcon } from "../icons";
+import type { LayoutContext } from "./context";
+import * as Style from "./styled";
+
+const NAV_ITEMS = [
+  { to: "/", label: "Visão geral", icon: <GridIcon />, end: true },
+  { to: "/datas", label: "Celebrações", icon: <CalendarIcon />, end: false },
+  { to: "/canais", label: "Canais do Teams", icon: <ChatIcon />, end: false },
+  { to: "/administradores", label: "Administradores", icon: <PeopleIcon />, end: false },
+  { to: "/ia", label: "Inteligência artificial", icon: <SparkleIcon />, end: false },
+];
+
+/** Nome da página para o "Workspace / ..." do topo, a partir da URL atual. */
+function pageTitle(pathname: string): string {
+  if (pathname === "/") return "Visão geral";
+  if (pathname === "/datas/nova") return "Nova celebração";
+  if (pathname === "/datas/importar") return "Importar planilha";
+  if (pathname.startsWith("/datas/")) return "Editar celebração";
+  if (pathname.startsWith("/datas")) return "Celebrações";
+  if (pathname.startsWith("/canais")) return "Canais do Teams";
+  if (pathname.startsWith("/administradores")) return "Administradores";
+  if (pathname.startsWith("/ia")) return "Inteligência artificial";
+  return "Página";
+}
+
+/**
+ * Moldura das páginas logadas: barra lateral (navegação) + barra superior (caminho e usuário)
+ * + conteúdo da rota (<Outlet />).
+ */
+export default function AppLayout() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { state } = useApiResource(getProfile);
+  const profile = state.status === "success" ? state.data : null;
+
+  function logout() {
+    clearSession();
+    navigate("/login", { replace: true });
+  }
+
+  return (
+    <Style.Shell>
+      <Style.Sidebar>
+        <Link to="/" aria-label="Ir para a visão geral">
+          <BrandLogo size={56} />
+        </Link>
+
+        <Style.Nav aria-label="Navegação principal">
+          <Style.NavLabel>Workspace</Style.NavLabel>
+          {/* `end`: "/" só fica ativo na página inicial, não em todas as rotas */}
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.end}>
+              {item.icon}
+              {item.label}
+            </NavLink>
+          ))}
+        </Style.Nav>
+
+        <Style.HelpCard>
+          <strong>Precisa de ajuda?</strong>
+          <span>
+            Veja como <Link to="/canais">conectar um canal do Teams</Link> para os parabéns.
+          </span>
+        </Style.HelpCard>
+      </Style.Sidebar>
+
+      <Style.Content>
+        <Style.TopBar>
+          <Style.Breadcrumb>
+            Workspace <span aria-hidden>/</span> <strong>{pageTitle(pathname)}</strong>
+          </Style.Breadcrumb>
+          <Style.User>
+            {profile && <span>{profile.name}</span>}
+            <Style.Avatar aria-hidden>{profile ? initials(profile.name) : "…"}</Style.Avatar>
+            <Style.IconButton onClick={logout} title="Sair" aria-label="Sair">
+              <LogoutIcon />
+            </Style.IconButton>
+          </Style.User>
+        </Style.TopBar>
+
+        <Style.Main>
+          <Outlet context={{ profile } satisfies LayoutContext} />
+        </Style.Main>
+      </Style.Content>
+    </Style.Shell>
+  );
+}
