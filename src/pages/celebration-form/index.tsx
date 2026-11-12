@@ -114,7 +114,13 @@ function CelebrationForm({ id, initialValues }: { id?: string; initialValues: Fo
 
           {fields.person && (
             <>
-              {microsoftLoginEnabled && <PersonPicker label="Buscar pessoa na organização" onSelect={selectPerson} />}
+              {microsoftLoginEnabled && (
+                <PersonPicker
+                  label="Escolha a pessoa na organização"
+                  onSelect={selectPerson}
+                  selectedId={values.personAadObjectId}
+                />
+              )}
               <Field>
                 Nome da pessoa
                 <input

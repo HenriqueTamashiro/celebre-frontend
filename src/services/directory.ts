@@ -30,3 +30,17 @@ export async function searchPeople(search: string, signal?: AbortSignal): Promis
     signal,
   });
 }
+
+/** Resposta de GET /directory/people. `truncated`: a organização tem mais de 999 pessoas. */
+export interface DirectoryPeople {
+  people: DirectoryUser[];
+  truncated: boolean;
+}
+
+/** GET /directory/people — todas as pessoas da organização de quem está logado. */
+export async function listPeople(signal?: AbortSignal): Promise<DirectoryPeople> {
+  return apiFetch<DirectoryPeople>("/directory/people", {
+    headers: await microsoftTokenHeader(),
+    signal,
+  });
+}

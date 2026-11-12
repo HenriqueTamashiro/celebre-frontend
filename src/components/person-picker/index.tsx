@@ -1,64 +1,87 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { describeError } from "../../hooks/useApiResource";
-import { MicrosoftSessionError, searchPeople, type DirectoryUser } from "../../services/directory";
+import {
+  listPeople,
+  MicrosoftSessionError,
+  searchPeople,
+  type DirectoryPeople,
+  type DirectoryUser,
+} from "../../services/directory";
 import { ErrorText, Field, Muted } from "../../styles/ui";
+import { initials } from "../../utils/celebration-format";
 import * as Style from "./styled";
 
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DELAY_MS = 300;
 
+/** "José Ávila" → "jose avila": o filtro ignora acentos e maiúsculas. */
+const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 /**
- * Busca pessoas da organização enquanto o admin digita.
- * O atraso evita uma chamada à Microsoft por tecla; o AbortController descarta buscas antigas.
+ * Lista as pessoas da organização (do Azure / Entra ID de quem está logado) para escolher.
+ *
+ *   abre o formulário → GET /directory/people → lista em ordem alfabética
+ *   digita "mar"      → filtra a lista no navegador (sem nova chamada)
+ *   clica numa pessoa → onSelect({ id, name, email })
+ *
+ * Organização com mais de 999 pessoas (`truncated`): a lista mostra só o começo, e o
+ * campo passa a buscar no servidor (GET /directory/users?search=).
  */
 export default function PersonPicker({
   label,
   onSelect,
+  selectedId,
 }: {
   label: string;
   onSelect: (person: DirectoryUser) => void;
+  /** AAD Object ID já escolhido: a linha aparece destacada. */
+  selectedId?: string;
 }) {
+  const [directory, setDirectory] = useState<DirectoryPeople | null>(null);
   const [term, setTerm] = useState("");
-  const [people, setPeople] = useState<DirectoryUser[] | null>(null);
+  const [searched, setSearched] = useState<DirectoryUser[] | null>(null);
   const [error, setError] = useState("");
 
+  // 1) Carrega a lista uma vez, quando o componente aparece.
   useEffect(() => {
-    const search = term.trim();
-    if (search.length < MIN_SEARCH_LENGTH) return;
+    const controller = new AbortController();
+    listPeople(controller.signal)
+      .then(setDirectory)
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return;
+        setError(caught instanceof MicrosoftSessionError ? caught.message : describeError(caught));
+      });
+    return () => controller.abort();
+  }, []);
 
+  // 2) Só para organizações grandes: busca no servidor o que não coube na lista.
+  const search = term.trim();
+  const useServerSearch = directory?.truncated === true && search.length >= MIN_SEARCH_LENGTH;
+  useEffect(() => {
+    if (!useServerSearch) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       searchPeople(search, controller.signal)
-        .then((found) => {
-          setPeople(found);
-          setError("");
-        })
+        .then(setSearched)
         .catch((caught: unknown) => {
-          if (controller.signal.aborted) return;
-          setPeople(null);
-          setError(caught instanceof MicrosoftSessionError ? caught.message : describeError(caught));
+          if (!controller.signal.aborted) setError(describeError(caught));
         });
     }, SEARCH_DELAY_MS);
-
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [term]);
+  }, [search, useServerSearch]);
 
-  function changeTerm(value: string) {
-    setTerm(value);
-    if (value.trim().length < MIN_SEARCH_LENGTH) {
-      setPeople(null);
-      setError("");
-    }
-  }
-
-  function select(person: DirectoryUser) {
-    onSelect(person);
-    setTerm("");
-    setPeople(null);
-  }
+  // 3) O que aparece: o resultado do servidor, ou a lista filtrada pelo texto digitado.
+  const shown = useMemo(() => {
+    if (useServerSearch) return searched ?? [];
+    if (!directory) return [];
+    const wanted = normalize(search);
+    return wanted
+      ? directory.people.filter((person) => normalize(`${person.name} ${person.email}`).includes(wanted))
+      : directory.people;
+  }, [directory, search, searched, useServerSearch]);
 
   return (
     <Style.Container>
@@ -67,25 +90,50 @@ export default function PersonPicker({
         <input
           type="search"
           autoComplete="off"
-          placeholder="Digite o nome ou o e-mail"
+          placeholder="Filtrar por nome ou e-mail"
           value={term}
-          onChange={(event) => changeTerm(event.target.value)}
+          onChange={(event) => setTerm(event.target.value)}
+          disabled={!directory}
         />
       </Field>
 
       {error && <ErrorText role="alert">{error}</ErrorText>}
-      {people?.length === 0 && <Muted>Ninguém encontrado.</Muted>}
-      {people && people.length > 0 && (
-        <Style.Results>
-          {people.map((person) => (
-            <li key={person.id}>
-              <button type="button" onClick={() => select(person)}>
-                <strong>{person.name}</strong>
-                <span>{person.email}</span>
-              </button>
-            </li>
-          ))}
-        </Style.Results>
+      {!directory && !error && <Muted>Carregando pessoas da organização…</Muted>}
+
+      {directory && (
+        <>
+          <Style.Count>
+            {shown.length === 0
+              ? "Ninguém encontrado."
+              : `${shown.length} ${shown.length === 1 ? "pessoa" : "pessoas"}`}
+            {directory.truncated && !useServerSearch && " · organização grande: digite para buscar as demais"}
+          </Style.Count>
+          {shown.length > 0 && (
+            <Style.Results role="listbox" aria-label={label}>
+              {shown.map((person) => {
+                const selected = person.id === selectedId;
+                return (
+                  <li key={person.id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      data-selected={selected}
+                      onClick={() => onSelect(person)}
+                    >
+                      <Style.Avatar aria-hidden>{initials(person.name)}</Style.Avatar>
+                      <span>
+                        <strong>{person.name}</strong>
+                        <small>{person.email}</small>
+                      </span>
+                      {selected && <Style.Check aria-hidden>✓</Style.Check>}
+                    </button>
+                  </li>
+                );
+              })}
+            </Style.Results>
+          )}
+        </>
       )}
     </Style.Container>
   );
