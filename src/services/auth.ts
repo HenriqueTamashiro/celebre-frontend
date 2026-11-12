@@ -6,6 +6,9 @@ export interface UserProfile {
   name: string;
   email: string;
   role: "ADMIN";
+  /** Opera o Celebre: vê o menu "Plataforma" (empresas e usuários de todas). */
+  platformAdmin: boolean;
+  organizationName: string;
 }
 
 /** POST /auth/login → guarda o token na sessão. */

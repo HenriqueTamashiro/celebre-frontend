@@ -10,6 +10,9 @@ import Channels from "../pages/channels";
 import Dashboard from "../pages/dashboard";
 import Login from "../pages/login";
 import NotFound from "../pages/not-found";
+import PlatformOrganization from "../pages/platform/organization";
+import PlatformOrganizations from "../pages/platform/organizations";
+import PlatformUsers from "../pages/platform/users";
 
 /**
  * Rotas aninhadas: <RequireAuth> (exige sessão) envolve <AppLayout> (cabeçalho),
@@ -24,6 +27,7 @@ import NotFound from "../pages/not-found";
  *   /canais           → canais
  *   /administradores  → quem pode entrar no painel
  *   /ia               → configuração da IA que escreve os parabéns
+ *   /plataforma/...   → empresas clientes e usuários (só admins da plataforma)
  */
 export default function AppRoutes() {
   return (
@@ -39,6 +43,9 @@ export default function AppRoutes() {
           <Route path="canais" element={<Channels />} />
           <Route path="administradores" element={<Admins />} />
           <Route path="ia" element={<AiSettingsPage />} />
+          <Route path="plataforma/empresas" element={<PlatformOrganizations />} />
+          <Route path="plataforma/empresas/:id" element={<PlatformOrganization />} />
+          <Route path="plataforma/usuarios" element={<PlatformUsers />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Route>

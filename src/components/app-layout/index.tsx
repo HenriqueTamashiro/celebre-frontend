@@ -4,7 +4,7 @@ import { getProfile } from "../../services/auth";
 import { clearSession } from "../../services/session";
 import { initials } from "../../utils/celebration-format";
 import BrandLogo from "../brand-logo";
-import { CalendarIcon, ChatIcon, PeopleIcon, GridIcon, LogoutIcon, SparkleIcon } from "../icons";
+import { BuildingIcon, CalendarIcon, ChatIcon, PeopleIcon, GridIcon, LogoutIcon, SparkleIcon } from "../icons";
 import type { LayoutContext } from "./context";
 import * as Style from "./styled";
 
@@ -14,6 +14,12 @@ const NAV_ITEMS = [
   { to: "/canais", label: "Canais do Teams", icon: <ChatIcon />, end: false },
   { to: "/administradores", label: "Administradores", icon: <PeopleIcon />, end: false },
   { to: "/ia", label: "Inteligência artificial", icon: <SparkleIcon />, end: false },
+];
+
+/** Só para admins da plataforma (quem opera o Celebre). O backend confere de novo (403). */
+const PLATFORM_ITEMS = [
+  { to: "/plataforma/empresas", label: "Empresas", icon: <BuildingIcon /> },
+  { to: "/plataforma/usuarios", label: "Usuários", icon: <PeopleIcon /> },
 ];
 
 /** Nome da página para o "Workspace / ..." do topo, a partir da URL atual. */
@@ -26,6 +32,8 @@ function pageTitle(pathname: string): string {
   if (pathname.startsWith("/canais")) return "Canais do Teams";
   if (pathname.startsWith("/administradores")) return "Administradores";
   if (pathname.startsWith("/ia")) return "Inteligência artificial";
+  if (pathname.startsWith("/plataforma/empresas")) return "Empresas";
+  if (pathname.startsWith("/plataforma/usuarios")) return "Usuários";
   return "Página";
 }
 
@@ -60,6 +68,18 @@ export default function AppLayout() {
               {item.label}
             </NavLink>
           ))}
+
+          {profile?.platformAdmin && (
+            <>
+              <Style.NavLabel style={{ marginTop: 16 }}>Plataforma</Style.NavLabel>
+              {PLATFORM_ITEMS.map((item) => (
+                <NavLink key={item.to} to={item.to}>
+                  {item.icon}
+                  {item.label}
+                </NavLink>
+              ))}
+            </>
+          )}
         </Style.Nav>
 
         <Style.HelpCard>
@@ -73,7 +93,8 @@ export default function AppLayout() {
       <Style.Content>
         <Style.TopBar>
           <Style.Breadcrumb>
-            Workspace <span aria-hidden>/</span> <strong>{pageTitle(pathname)}</strong>
+            {pathname.startsWith("/plataforma") ? "Plataforma" : (profile?.organizationName ?? "Workspace")}{" "}
+            <span aria-hidden>/</span> <strong>{pageTitle(pathname)}</strong>
           </Style.Breadcrumb>
           <Style.User>
             {profile && <span>{profile.name}</span>}

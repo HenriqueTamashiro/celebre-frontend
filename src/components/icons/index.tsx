@@ -55,3 +55,10 @@ export const PeopleIcon = () => (
     <path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c1.8.8 3 2.6 3 4.8" />
   </svg>
 );
+
+export const BuildingIcon = () => (
+  <svg {...base}>
+    <rect x="4" y="3" width="16" height="18" rx="1.5" />
+    <path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3" />
+  </svg>
+);
