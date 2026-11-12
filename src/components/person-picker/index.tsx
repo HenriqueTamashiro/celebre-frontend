@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { loadPhoto } from "../../services/directory-photos";
 import { describeError } from "../../hooks/useApiResource";
 import {
   listPeople,
@@ -121,11 +122,11 @@ export default function PersonPicker({
                       data-selected={selected}
                       onClick={() => onSelect(person)}
                     >
-                      <Style.Avatar aria-hidden>{initials(person.name)}</Style.Avatar>
-                      <span>
+                      <PersonAvatar person={person} />
+                      <Style.Info>
                         <strong>{person.name}</strong>
                         <small>{person.email}</small>
-                      </span>
+                      </Style.Info>
                       {selected && <Style.Check aria-hidden>✓</Style.Check>}
                     </button>
                   </li>
@@ -136,5 +137,40 @@ export default function PersonPicker({
         </>
       )}
     </Style.Container>
+  );
+}
+
+/**
+ * Iniciais até a foto chegar (ou para sempre, se a pessoa não tiver foto).
+ *
+ * IntersectionObserver avisa quando o avatar entra na área visível da lista: só então a
+ * foto é pedida. Numa lista de 500 pessoas, abrir o formulário busca só as ~8 da tela.
+ */
+function PersonAvatar({ person }: { person: DirectoryUser }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    let active = true; // a linha pode sumir (filtro) antes de a foto chegar
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect(); // basta uma vez
+      void loadPhoto(person.id).then((url) => {
+        if (active) setPhoto(url);
+      });
+    });
+    observer.observe(element);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [person.id]);
+
+  return (
+    <Style.Avatar ref={ref} aria-hidden>
+      {photo ? <img src={photo} alt="" /> : initials(person.name)}
+    </Style.Avatar>
   );
 }

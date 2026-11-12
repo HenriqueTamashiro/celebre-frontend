@@ -47,31 +47,43 @@ export const Results = styled.ul`
     border-color: ${({ theme }) => theme.colors.primary};
   }
 
-  /* Nome em cima, e-mail embaixo; min-width: 0 deixa o texto quebrar em telas estreitas. */
-  button > span {
-    display: grid;
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
   small {
     font-size: 0.8rem;
     color: ${({ theme }) => theme.colors.textMuted};
   }
 `;
 
+/**
+ * Nome em cima, e-mail embaixo. É um componente próprio (e não "button > span") para a regra
+ * não pegar também o Avatar, que é outro <span> dentro do botão.
+ * `min-width: 0` deixa o texto quebrar em telas estreitas, em vez de estourar a linha.
+ */
+export const Info = styled.span`
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+`;
+
+/** Círculo fixo de 36px: `flex: none` impede o flexbox de esticá-lo ou espremê-lo. */
 export const Avatar = styled.span`
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
   border-radius: 50%;
   background: ${({ theme }) => theme.colors.accentSoft};
   color: ${({ theme }) => theme.colors.onAccent};
   font-size: 0.75rem;
   font-weight: 700;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* preenche o círculo sem distorcer a foto */
+  }
 `;
 
 export const Check = styled.span`
