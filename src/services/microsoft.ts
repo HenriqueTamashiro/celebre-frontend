@@ -1,6 +1,13 @@
 import { PublicClientApplication } from "@azure/msal-browser";
 
 const clientId = import.meta.env.VITE_AZURE_AD_CLIENT_ID as string | undefined;
+/**
+ * Onde a Microsoft faz o login:
+ * - o ID de um tenant ("65d77e7e-…"): só contas daquela empresa;
+ * - "organizations": conta corporativa de qualquer empresa (exige o registro do app como
+ *   multilocatário no Azure; com o registro de locatário único, a Microsoft recusa).
+ * Quem decide se a empresa pode entrar é o backend, pela tabela organization.
+ */
 const tenantId = import.meta.env.VITE_AZURE_AD_TENANT_ID as string | undefined;
 
 /** Sem as variáveis, o botão Microsoft some e o painel usa só e-mail e senha. */
