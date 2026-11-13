@@ -9,13 +9,10 @@ import {
   type AiSettings,
   type AiSettingsChange,
   type AiTestResult,
-  type GreetingLength,
 } from "../../services/ai-settings";
+import { Link } from "react-router-dom";
 import { Button, Card, CardHeader, ErrorText, Field, Muted, PageHeader } from "../../styles/ui";
 import * as Style from "./styled";
-
-const MAX_INSTRUCTIONS = 500;
-const MAX_TONES = 10;
 
 const KEY_SOURCE_LABEL: Record<AiKeySource, string> = {
   panel: "Chave salva no painel",
@@ -32,7 +29,7 @@ export default function AiSettingsPage() {
       <PageHeader>
         <div>
           <h1>Inteligência artificial</h1>
-          <Muted>Como a IA escreve a frase de parabéns dos cards no Teams.</Muted>
+          <Muted>A conta e o modelo da IA que escreve as mensagens. O estilo de cada mensagem fica em cada celebração.</Muted>
         </div>
       </PageHeader>
       <LoadState state={state} onRetry={reload}>
@@ -45,9 +42,6 @@ export default function AiSettingsPage() {
 interface FormValues {
   enabled: boolean;
   model: string;
-  length: GreetingLength;
-  instructions: string;
-  tones: string[];
   /** Nova chave digitada. Vazio: mantém a atual. */
   apiKey: string;
 }
@@ -55,9 +49,6 @@ interface FormValues {
 const toForm = (settings: AiSettings): FormValues => ({
   enabled: settings.enabled,
   model: settings.model,
-  length: settings.length,
-  instructions: settings.instructions,
-  tones: settings.tones,
   apiKey: "",
 });
 
@@ -66,9 +57,6 @@ function changesBetween(saved: AiSettings, values: FormValues): AiSettingsChange
   const change: AiSettingsChange = {};
   if (values.enabled !== saved.enabled) change.enabled = values.enabled;
   if (values.model !== saved.model) change.model = values.model;
-  if (values.length !== saved.length) change.length = values.length;
-  if (values.instructions.trim() !== saved.instructions) change.instructions = values.instructions;
-  if (values.tones.join("\n") !== saved.tones.join("\n")) change.tones = values.tones;
   if (values.apiKey.trim()) change.apiKey = values.apiKey.trim();
   return change;
 }
@@ -76,7 +64,6 @@ function changesBetween(saved: AiSettings, values: FormValues): AiSettingsChange
 function AiSettingsForm({ initial }: { initial: AiSettings }) {
   const [saved, setSaved] = useState(initial);
   const [values, setValues] = useState(() => toForm(initial));
-  const [newTone, setNewTone] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -86,7 +73,6 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
   const change = changesBetween(saved, values);
   const dirty = Object.keys(change).length > 0;
   const selectedModel = saved.models.find((model) => model.id === values.model);
-  const selectedLength = saved.lengths.find((length) => length.id === values.length);
 
   /** `{ ...current, [name]: value }` copia o objeto trocando só aquela chave. */
   function update<K extends keyof FormValues>(name: K, value: FormValues[K]) {
@@ -113,23 +99,12 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (values.tones.length === 0) {
-      setError("Mantenha pelo menos um tom.");
-      return;
-    }
     void save(change, "Configuração salva. Vale a partir do próximo anúncio.");
   }
 
   function removeKey() {
     if (!window.confirm("Remover a API key salva no painel?")) return;
     void save({ removeApiKey: true }, "Chave do painel removida.");
-  }
-
-  function addTone() {
-    const tone = newTone.trim();
-    if (!tone || values.tones.includes(tone) || values.tones.length >= MAX_TONES) return;
-    update("tones", [...values.tones, tone]);
-    setNewTone("");
   }
 
   async function runTest() {
@@ -243,17 +218,6 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
             {selectedModel && <small>{selectedModel.hint}</small>}
           </Field>
 
-          <Field>
-            Tamanho da mensagem
-            <select value={values.length} onChange={(event) => update("length", event.target.value as GreetingLength)}>
-              {saved.lengths.map((length) => (
-                <option key={length.id} value={length.id}>
-                  {length.label}
-                </option>
-              ))}
-            </select>
-            {selectedLength && <small>{selectedLength.hint}</small>}
-          </Field>
         </Style.Fields>
       </Card>
 
@@ -304,71 +268,19 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
           <div>
             <h2>Estilo das mensagens</h2>
             <p>
-              A IA nunca recebe o nome da pessoa. Mesmo com estas orientações, frases com links, @menções ou longas
-              demais são descartadas.
+              O tamanho, as orientações e os tons agora são escolhidos em cada celebração e em cada anúncio. Assim, o
+              aniversário pode ser divertido e longo, e o tempo de casa, curto e formal.
             </p>
           </div>
         </CardHeader>
-        <Style.Fields>
-          <Field>
-            Orientações para a IA (opcional)
-            <textarea
-              rows={4}
-              maxLength={MAX_INSTRUCTIONS}
-              placeholder="Ex.: Use um tom próximo e leve. Valorize o trabalho em equipe. Evite gírias."
-              value={values.instructions}
-              onChange={(event) => update("instructions", event.target.value)}
-            />
-            <small>
-              {values.instructions.length}/{MAX_INSTRUCTIONS} caracteres
-            </small>
-          </Field>
-
-          <div>
-            <Style.Label>Tons sorteados a cada frase</Style.Label>
-            <Style.Tones>
-              {values.tones.map((tone) => (
-                <li key={tone}>
-                  {tone}
-                  <button
-                    type="button"
-                    aria-label={`Remover o tom ${tone}`}
-                    onClick={() =>
-                      update(
-                        "tones",
-                        values.tones.filter((item) => item !== tone),
-                      )
-                    }
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </Style.Tones>
-            <Style.AddTone>
-              <input
-                maxLength={40}
-                placeholder="Novo tom, ex.: inspirador"
-                value={newTone}
-                disabled={values.tones.length >= MAX_TONES}
-                onChange={(event) => setNewTone(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault(); // Enter aqui adiciona o tom, não envia o formulário
-                    addTone();
-                  }
-                }}
-              />
-              <Button type="button" $variant="ghost" onClick={addTone} disabled={!newTone.trim()}>
-                Adicionar
-              </Button>
-              <Button type="button" $variant="ghost" onClick={() => update("tones", saved.defaultTones)}>
-                Restaurar padrão
-              </Button>
-            </Style.AddTone>
-            <Muted>Até {MAX_TONES} tons. Um é sorteado para cada anúncio, para os textos variarem.</Muted>
-          </div>
-        </Style.Fields>
+        <Style.Actions>
+          <Button as={Link} to="/celebracoes" $variant="ghost">
+            Ajustar nas Celebrações
+          </Button>
+          <Button as={Link} to="/anuncios" $variant="ghost">
+            Ajustar nos Anúncios
+          </Button>
+        </Style.Actions>
       </Card>
 
       {error && <ErrorText role="alert">{error}</ErrorText>}

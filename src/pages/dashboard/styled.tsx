@@ -110,6 +110,49 @@ export const SmallLink = styled.a`
   text-decoration: none;
 `;
 
+export const Item = styled.li`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 2px;
+  list-style: none;
+
+  & + & {
+    border-top: 1px solid ${({ theme }) => theme.colors.border};
+  }
+
+  > div {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  > div span {
+    font-size: 0.85rem;
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
+export const Emoji = styled.span`
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: ${({ theme }) => theme.colors.accentSoft};
+`;
+
+export const When = styled.span`
+  display: grid;
+  justify-items: end;
+  font-size: 0.85rem;
+
+  span {
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
 export const PreviewCard = styled.section`
   display: grid;
   gap: 10px;

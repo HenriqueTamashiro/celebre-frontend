@@ -1,97 +1,136 @@
+import type { AiTestResult, GreetingLength } from "./ai-settings";
 import { apiFetch } from "./api";
-import { microsoftTokenHeader } from "./directory";
 
-export type CelebrationType = "BIRTHDAY" | "WORK_ANNIVERSARY" | "CUSTOM";
+/** ANNUAL: todo ano na data. AFTER_DAYS: uma vez, N dias depois da data (0 = no próprio dia). */
+export type CelebrationRule = "ANNUAL" | "AFTER_DAYS";
 
-/** Formato devolvido pelo backend em /celebrations. */
-export interface Celebration {
+/**
+ * Celebração (modelo): vale para todo funcionário que tem a data e se encaixa na regra.
+ * `preset` preenchido = celebração padrão (pode ser editada e pausada, não excluída).
+ */
+export interface CelebrationTemplate {
   id: string;
-  type: CelebrationType;
-  typeLabel: string;
-  title: string | null;
-  personName: string | null;
-  personAadObjectId: string | null;
+  preset: string | null;
+  emoji: string;
+  name: string;
+  active: boolean;
+  rule: CelebrationRule;
+  /** "birthDate", "hireDate" ou o id de um campo personalizado de data. */
+  dateField: string;
+  minYears: number;
+  milestones: number[];
+  offsetDays: number;
+  /** null: todos os canais configurados. */
+  channelId: string | null;
+  /** "09:00" */
+  time: string;
+  useAi: boolean;
+  aiInstructions: string | null;
+  /** Tamanho da mensagem da IA. */
+  aiLength: GreetingLength;
+  /** Tons sorteados a cada mensagem. Vazio: os tons padrão. */
+  aiTones: string[];
+  baseText: string;
+}
+
+export type CelebrationTemplateInput = Omit<CelebrationTemplate, "id" | "preset">;
+
+export const listTemplates = (signal?: AbortSignal) => apiFetch<CelebrationTemplate[]>("/celebrations", { signal });
+
+export const createTemplate = (input: CelebrationTemplateInput) =>
+  apiFetch<CelebrationTemplate>("/celebrations", { method: "POST", body: input });
+
+export const updateTemplate = (id: string, input: CelebrationTemplateInput) =>
+  apiFetch<CelebrationTemplate>(`/celebrations/${encodeURIComponent(id)}`, { method: "PUT", body: input });
+
+export const deleteTemplate = (id: string) =>
+  apiFetch<void>(`/celebrations/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** YEARLY: todo ano no dia/mês. ONCE: só no dia/mês/ano informado. */
+export type NoticeRecurrence = "YEARLY" | "ONCE";
+
+/** Anúncio: data fixa (Dia da Consciência Negra) ou aviso avulso (confraternização). */
+export interface Notice {
+  id: string;
+  emoji: string;
+  title: string;
+  active: boolean;
+  recurrence: NoticeRecurrence;
   day: number;
   month: number;
   year: number | null;
-  message: string | null;
-  /** Frase principal escrita pelo admin. null = automática (IA ou texto padrão). */
-  headline: string | null;
+  time: string;
+  channelId: string | null;
+  useAi: boolean;
+  aiInstructions: string | null;
+  /** Tamanho da mensagem da IA. */
+  aiLength: GreetingLength;
+  /** Tons sorteados a cada mensagem. Vazio: os tons padrão. */
+  aiTones: string[];
+  baseText: string;
 }
 
-export interface UpcomingCelebration {
-  date: string; // "2026-10-15"
+export type NoticeInput = Omit<Notice, "id">;
+
+export const listNotices = (signal?: AbortSignal) => apiFetch<Notice[]>("/notices", { signal });
+
+export const createNotice = (input: NoticeInput) => apiFetch<Notice>("/notices", { method: "POST", body: input });
+
+export const updateNotice = (id: string, input: NoticeInput) =>
+  apiFetch<Notice>(`/notices/${encodeURIComponent(id)}`, { method: "PUT", body: input });
+
+export const deleteNotice = (id: string) => apiFetch<void>(`/notices/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** Uma publicação prevista (ou já feita): "Aniversário da Beatriz, 17/11 às 09:00". */
+export interface AgendaItem {
+  key: string;
+  date: string; // "2026-11-17"
+  time: string; // "09:00"
   daysUntil: number;
-  /** Só para datas de hoje: quando já saiu no Teams (ISO). null = ainda não publicada. */
-  announcedAt: string | null;
-  celebration: Celebration;
+  kind: "celebration" | "notice";
+  emoji: string;
+  title: string;
+  label: string;
+  personName: string | null;
+  employeeId: string | null;
+  templateId: string | null;
+  noticeId: string | null;
+  channelId: string | null;
+  channelLabel: string;
+  years: number | null;
+  /** Texto-base já preenchido. */
+  message: string;
+  /** O que a IA recebe. null: publica o texto-base. */
+  aiPrompt: string | null;
+  writtenBy: "ai" | "text";
+  /** Quando saiu no Teams (ISO). null: ainda não publicada. */
+  postedAt: string | null;
 }
 
-/** O que o formulário envia em POST/PUT. */
-export interface CelebrationInput {
-  type: CelebrationType;
-  title?: string;
-  personName?: string;
-  personAadObjectId?: string;
-  day: number;
-  month: number;
-  year?: number;
-  message?: string;
-  /** "" = voltar ao automático. */
-  headline?: string;
-}
-
-/** Uma linha da planilha, já convertida. `line` é o número da linha no Excel. */
-export interface ImportRow {
-  line: number;
-  type: string;
-  personName?: string;
-  email?: string;
-  title?: string;
-  day?: number;
-  month?: number;
-  year?: number;
-  message?: string;
-}
-
-export type ImportRowStatus = "ok" | "duplicate" | "error";
-
-export interface ImportResult {
-  imported: boolean;
-  created: number;
-  duplicates: number;
-  errors: number;
-  rows: { line: number; label: string; status: ImportRowStatus; message: string | null; mention: boolean }[];
-}
-
-/**
- * POST /celebrations/import. dryRun: true só confere; false grava.
- * Com o login Microsoft, o backend acha as pessoas pelo e-mail para a @menção.
- */
-export async function importCelebrations(rows: ImportRow[], dryRun: boolean): Promise<ImportResult> {
-  // Sem sessão Microsoft (login por senha), importa sem @menção.
-  const headers = await microsoftTokenHeader().catch(() => ({}));
-  return apiFetch<ImportResult>("/celebrations/import", {
-    method: "POST",
-    headers,
-    body: { dryRun, rows },
-  });
-}
-
-export const listCelebrations = (signal?: AbortSignal) => apiFetch<Celebration[]>("/celebrations", { signal });
+/** GET /agenda?from=2026-11-08&to=2026-12-12 (no máximo 120 dias). */
+export const getAgenda = (from: string, to: string, signal?: AbortSignal) =>
+  apiFetch<AgendaItem[]>(`/agenda?${new URLSearchParams({ from, to }).toString()}`, { signal });
 
 export const listUpcoming = (days: number, signal?: AbortSignal) =>
-  apiFetch<UpcomingCelebration[]>(`/celebrations/upcoming?days=${days}`, { signal });
+  apiFetch<AgendaItem[]>(`/agenda/upcoming?days=${days}`, { signal });
 
-/** encodeURIComponent: o id vai na URL; nunca concatenamos texto cru no caminho. */
-export const getCelebration = (id: string, signal?: AbortSignal) =>
-  apiFetch<Celebration>(`/celebrations/${encodeURIComponent(id)}`, { signal });
+/**
+ * Pedido de "Gerar exemplo com IA": o formulário como está (sem salvar) e os valores de
+ * uma pessoa de exemplo. O nome vira {pessoa} antes de ir para a IA.
+ */
+export interface AiPreviewInput {
+  name: string;
+  preset?: string | null;
+  baseText: string;
+  aiInstructions: string | null;
+  aiLength: GreetingLength;
+  aiTones: string[];
+  values: Record<string, string>;
+  years: number | null;
+}
 
-export const createCelebration = (input: CelebrationInput) =>
-  apiFetch<Celebration>("/celebrations", { method: "POST", body: input });
+export const previewCelebrationAi = (input: AiPreviewInput) =>
+  apiFetch<AiTestResult>("/celebrations/ai-preview", { method: "POST", body: input });
 
-export const updateCelebration = (id: string, input: CelebrationInput) =>
-  apiFetch<Celebration>(`/celebrations/${encodeURIComponent(id)}`, { method: "PUT", body: input });
-
-export const deleteCelebration = (id: string) =>
-  apiFetch<void>(`/celebrations/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const previewNoticeAi = (input: AiPreviewInput) =>
+  apiFetch<AiTestResult>("/notices/ai-preview", { method: "POST", body: input });

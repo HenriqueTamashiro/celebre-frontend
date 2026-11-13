@@ -173,3 +173,89 @@ export const PageHeader = styled.header`
     font-weight: 800;
   }
 `;
+
+/** Checkbox com título e explicação ao lado ("Ativa", "Escrever com IA"). */
+export const Toggle = styled.label`
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.9rem;
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    accent-color: ${({ theme }) => theme.colors.primary};
+  }
+
+  span {
+    display: grid;
+    gap: 2px;
+  }
+
+  small {
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
+/** Título de bloco dentro de um formulário ("QUANDO POSTAR", "ONDE POSTAR"). */
+export const SectionTitle = styled.h3`
+  margin: 24px 0 12px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.primary};
+`;
+
+/** Linha de campos que se ajusta à largura: 4 colunas no desktop, 1 no celular. */
+export const FormRow = styled.div<{ $columns?: number }>`
+  display: grid;
+  grid-template-columns: repeat(${({ $columns }) => $columns ?? 2}, minmax(0, 1fr));
+  /* start: um campo com dica embaixo não estica nem desalinha os vizinhos. */
+  align-items: start;
+  gap: 12px;
+
+  & + & {
+    margin-top: 12px;
+  }
+
+  @media (max-width: 720px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+/** Botãozinho de marcador ("{Nome}") que insere o texto no campo. */
+export const Chip = styled.button`
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.primarySoft};
+  color: ${({ theme }) => theme.colors.primary};
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  cursor: pointer;
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.primary};
+  }
+`;
+
+export const ChipList = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+`;
+
+/** Etiqueta de situação: "Ativa" (amarela) ou "Pausada" (contorno). */
+export const StatusBadge = styled.span<{ $on: boolean }>`
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid ${({ theme, $on }) => ($on ? theme.colors.accentBorder : theme.colors.borderStrong)};
+  background: ${({ theme, $on }) => ($on ? theme.colors.accentSoft : theme.colors.surface)};
+  color: ${({ theme, $on }) => ($on ? theme.colors.onAccent : theme.colors.textMuted)};
+`;

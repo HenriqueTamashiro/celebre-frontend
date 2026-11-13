@@ -1,33 +1,36 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "../components/app-layout";
-import Admins from "../pages/admins";
-import AiSettingsPage from "../pages/ai-settings";
 import RequireAuth from "../components/require-auth";
-import CelebrationFormPage from "../pages/celebration-form";
-import CelebrationImport from "../pages/celebration-import";
+import Admins from "../pages/admins";
+import Agenda from "../pages/agenda";
+import AiSettingsPage from "../pages/ai-settings";
 import Celebrations from "../pages/celebrations";
 import Channels from "../pages/channels";
 import Dashboard from "../pages/dashboard";
+import EmployeeImport from "../pages/employee-import";
+import Employees from "../pages/employees";
 import Login from "../pages/login";
 import NotFound from "../pages/not-found";
+import Notices from "../pages/notices";
 import PlatformOrganization from "../pages/platform/organization";
 import PlatformOrganizations from "../pages/platform/organizations";
 import PlatformUsers from "../pages/platform/users";
 
 /**
- * Rotas aninhadas: <RequireAuth> (exige sessão) envolve <AppLayout> (cabeçalho),
- * que envolve a página da vez. Cada nível renderiza o seguinte no seu <Outlet />.
+ * Rotas aninhadas: <RequireAuth> (exige sessão) envolve <AppLayout> (menu), que envolve a
+ * página da vez. Cada nível renderiza o seguinte no seu <Outlet />.
  *
- *   /login            → Login (pública)
- *   /                 → Painel
- *   /datas            → lista
- *   /datas/nova       → criar
- *   /datas/importar   → importar planilha
- *   /datas/:id        → editar   (":id" = segmento variável, lido com useParams)
- *   /canais           → canais
- *   /administradores  → quem pode entrar no painel
- *   /ia               → configuração da IA que escreve os parabéns
- *   /plataforma/...   → empresas clientes e usuários (só admins da plataforma)
+ *   /login                  → Login (pública)
+ *   /                       → Visão geral
+ *   /agenda                 → calendário com tudo o que será publicado
+ *   /celebracoes            → celebrações (modelos: Aniversário, Anos de empresa…)
+ *   /anuncios               → datas fixas e avisos avulsos
+ *   /funcionarios           → tabela de funcionários (datas, cargo, colunas extras)
+ *   /funcionarios/importar  → importar planilha
+ *   /canais                 → canais do Teams
+ *   /administradores        → quem pode entrar no painel
+ *   /ia                     → configuração da IA que escreve os parabéns
+ *   /plataforma/...         → empresas clientes e usuários (só admins da plataforma)
  */
 export default function AppRoutes() {
   return (
@@ -36,10 +39,13 @@ export default function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<Dashboard />} />
-          <Route path="datas" element={<Celebrations />} />
-          <Route path="datas/nova" element={<CelebrationFormPage />} />
-          <Route path="datas/importar" element={<CelebrationImport />} />
-          <Route path="datas/:id" element={<CelebrationFormPage />} />
+          <Route path="agenda" element={<Agenda />} />
+          <Route path="celebracoes" element={<Celebrations />} />
+          <Route path="anuncios" element={<Notices />} />
+          <Route path="funcionarios" element={<Employees />} />
+          <Route path="funcionarios/importar" element={<EmployeeImport />} />
+          {/* Endereço antigo da lista de datas: leva para a agenda. */}
+          <Route path="datas/*" element={<Navigate to="/agenda" replace />} />
           <Route path="canais" element={<Channels />} />
           <Route path="administradores" element={<Admins />} />
           <Route path="ia" element={<AiSettingsPage />} />

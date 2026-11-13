@@ -20,7 +20,7 @@ export interface OrganizationSummary {
   status: OrganizationStatus;
   createdAt: string;
   users: number;
-  celebrations: number;
+  employees: number;
   channels: number;
   /** A empresa de quem está logado: não pode ser suspensa nem excluída. */
   isCurrent: boolean;

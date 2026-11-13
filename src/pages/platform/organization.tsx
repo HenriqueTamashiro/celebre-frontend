@@ -46,7 +46,7 @@ function OrganizationPanel({ organization, onChanged }: { organization: Organiza
   async function remove() {
     const typed = window.prompt(
       `Isto apaga "${organization.name}" e TUDO dela: ${organization.users} usuários, ` +
-        `${organization.celebrations} datas e ${organization.channels} canais. Não tem volta.\n\n` +
+        `${organization.employees} funcionários e ${organization.channels} canais. Não tem volta.\n\n` +
         "Digite o nome da empresa para confirmar:",
     );
     if (typed === null) return; // Cancelar
@@ -74,8 +74,8 @@ function OrganizationPanel({ organization, onChanged }: { organization: Organiza
             <strong>{organization.users}</strong>
           </Style.Metric>
           <Style.Metric>
-            <span>Datas cadastradas</span>
-            <strong>{organization.celebrations}</strong>
+            <span>Funcionários</span>
+            <strong>{organization.employees}</strong>
           </Style.Metric>
           <Style.Metric>
             <span>Canais do Teams</span>

@@ -56,6 +56,26 @@ export const PeopleIcon = () => (
   </svg>
 );
 
+export const PartyIcon = () => (
+  <svg {...base}>
+    <path d="M4 20l4.5-12L16 15.5 4 20Z" />
+    <path d="M14 4v2M19 9h2M17.5 5.5l-1.5 1.5M12 9c1-1.5 1-3 0-4M15 12c1.5-1 3-1 4 0" />
+  </svg>
+);
+
+export const MegaphoneIcon = () => (
+  <svg {...base}>
+    <path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1Z" />
+    <path d="M17 9a4 4 0 0 1 0 6M8 15l1.5 5" />
+  </svg>
+);
+
+export const TrashIcon = () => (
+  <svg {...base}>
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+  </svg>
+);
+
 export const BuildingIcon = () => (
   <svg {...base}>
     <rect x="4" y="3" width="16" height="18" rx="1.5" />

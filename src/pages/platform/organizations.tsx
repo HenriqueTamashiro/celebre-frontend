@@ -72,7 +72,7 @@ export default function PlatformOrganizations() {
                         <strong>{organization.users}</strong> usuários
                       </span>
                       <span>
-                        <strong>{organization.celebrations}</strong> datas
+                        <strong>{organization.employees}</strong> funcionários
                       </span>
                       <span>
                         <strong>{organization.channels}</strong> canais

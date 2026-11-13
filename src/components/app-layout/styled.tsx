@@ -187,9 +187,10 @@ export const IconButton = styled.button`
   }
 `;
 
-export const Main = styled.main`
+/** `$wide`: páginas que aproveitam a tela toda (a Agenda, com o calendário redimensionável). */
+export const Main = styled.main<{ $wide?: boolean }>`
   width: 100%;
-  max-width: 1120px;
+  max-width: ${({ $wide }) => ($wide ? "none" : "1120px")};
   padding: 32px;
 
   ${MOBILE} {

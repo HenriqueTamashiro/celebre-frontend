@@ -4,13 +4,26 @@ import { getProfile } from "../../services/auth";
 import { clearSession } from "../../services/session";
 import { initials } from "../../utils/celebration-format";
 import BrandLogo from "../brand-logo";
-import { BuildingIcon, CalendarIcon, ChatIcon, PeopleIcon, GridIcon, LogoutIcon, SparkleIcon } from "../icons";
+import {
+  BuildingIcon,
+  CalendarIcon,
+  ChatIcon,
+  GridIcon,
+  LogoutIcon,
+  MegaphoneIcon,
+  PartyIcon,
+  PeopleIcon,
+  SparkleIcon,
+} from "../icons";
 import type { LayoutContext } from "./context";
 import * as Style from "./styled";
 
 const NAV_ITEMS = [
   { to: "/", label: "Visão geral", icon: <GridIcon />, end: true },
-  { to: "/datas", label: "Celebrações", icon: <CalendarIcon />, end: false },
+  { to: "/agenda", label: "Agenda", icon: <CalendarIcon />, end: false },
+  { to: "/celebracoes", label: "Celebrações", icon: <PartyIcon />, end: false },
+  { to: "/anuncios", label: "Anúncios", icon: <MegaphoneIcon />, end: false },
+  { to: "/funcionarios", label: "Funcionários", icon: <PeopleIcon />, end: false },
   { to: "/canais", label: "Canais do Teams", icon: <ChatIcon />, end: false },
   { to: "/administradores", label: "Administradores", icon: <PeopleIcon />, end: false },
   { to: "/ia", label: "Inteligência artificial", icon: <SparkleIcon />, end: false },
@@ -25,10 +38,11 @@ const PLATFORM_ITEMS = [
 /** Nome da página para o "Workspace / ..." do topo, a partir da URL atual. */
 function pageTitle(pathname: string): string {
   if (pathname === "/") return "Visão geral";
-  if (pathname === "/datas/nova") return "Nova celebração";
-  if (pathname === "/datas/importar") return "Importar planilha";
-  if (pathname.startsWith("/datas/")) return "Editar celebração";
-  if (pathname.startsWith("/datas")) return "Celebrações";
+  if (pathname.startsWith("/agenda")) return "Agenda";
+  if (pathname.startsWith("/celebracoes")) return "Celebrações";
+  if (pathname.startsWith("/anuncios")) return "Anúncios";
+  if (pathname === "/funcionarios/importar") return "Importar planilha";
+  if (pathname.startsWith("/funcionarios")) return "Funcionários";
   if (pathname.startsWith("/canais")) return "Canais do Teams";
   if (pathname.startsWith("/administradores")) return "Administradores";
   if (pathname.startsWith("/ia")) return "Inteligência artificial";
@@ -105,7 +119,7 @@ export default function AppLayout() {
           </Style.User>
         </Style.TopBar>
 
-        <Style.Main>
+        <Style.Main $wide={pathname.startsWith("/agenda")}>
           <Outlet context={{ profile } satisfies LayoutContext} />
         </Style.Main>
       </Style.Content>

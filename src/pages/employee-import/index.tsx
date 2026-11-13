@@ -1,15 +1,15 @@
 import { useState, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { describeError } from "../../hooks/useApiResource";
-import { importCelebrations, type ImportResult, type ImportRow } from "../../services/celebrations";
+import { importEmployees, type ImportResult, type ImportRow } from "../../services/employees";
 import { Button, Card, ErrorText, Muted, PageHeader } from "../../styles/ui";
-import { downloadTemplate, readCelebrationSheet } from "../../utils/celebration-sheet";
+import { downloadTemplate, readEmployeeSheet } from "../../utils/employee-sheet";
 import ImportInstructions from "./instructions";
 import * as Style from "./styled";
 
 const STATUS_LABEL = {
-  ok: "Será importada",
-  duplicate: "Já cadastrada",
+  ok: "Será importado",
+  duplicate: "Já na tabela",
   error: "Erro",
 } as const;
 
@@ -19,7 +19,7 @@ const STATUS_LABEL = {
  * O arquivo é lido aqui, no navegador; o backend recebe só as linhas e confere cada uma
  * com as mesmas regras do formulário. Nada é gravado antes de "Importar".
  */
-export default function CelebrationImport() {
+export default function EmployeeImport() {
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [preview, setPreview] = useState<ImportResult | null>(null);
   const [imported, setImported] = useState<ImportResult | null>(null);
@@ -36,10 +36,10 @@ export default function CelebrationImport() {
     setPreview(null);
     setImported(null);
     try {
-      const sheetRows = await readCelebrationSheet(file);
-      if (sheetRows.length === 0) throw new Error("A aba Datas não tem linhas preenchidas.");
+      const sheetRows = await readEmployeeSheet(file);
+      if (sheetRows.length === 0) throw new Error("A aba Funcionários não tem linhas preenchidas.");
       setRows(sheetRows);
-      setPreview(await importCelebrations(sheetRows, true));
+      setPreview(await importEmployees(sheetRows, true));
     } catch (caught) {
       setError(caught instanceof Error && !("status" in caught) ? caught.message : describeError(caught));
     } finally {
@@ -51,7 +51,7 @@ export default function CelebrationImport() {
     setPending(true);
     setError("");
     try {
-      setImported(await importCelebrations(rows, false));
+      setImported(await importEmployees(rows, false));
       setPreview(null);
     } catch (caught) {
       setError(describeError(caught));
@@ -67,7 +67,7 @@ export default function CelebrationImport() {
       <PageHeader>
         <div>
           <h1>Importar planilha</h1>
-          <Muted>Cadastre várias datas de uma vez a partir de um arquivo do Excel (.xlsx).</Muted>
+          <Muted>Cadastre vários funcionários de uma vez a partir de um arquivo do Excel (.xlsx).</Muted>
         </div>
         <Button $variant="ghost" type="button" onClick={() => void downloadTemplate()}>
           Baixar modelo
@@ -91,11 +91,11 @@ export default function CelebrationImport() {
 
         {imported && (
           <Card>
-            <h2>✅ {imported.created} data(s) importada(s)</h2>
-            {imported.duplicates > 0 && <Muted>{imported.duplicates} já estavam cadastradas e foram ignoradas.</Muted>}
+            <h2>✅ {imported.created} funcionário(s) importado(s)</h2>
+            {imported.duplicates > 0 && <Muted>{imported.duplicates} já estavam na tabela e foram ignorados.</Muted>}
             <Style.Actions>
-              <Button as={Link} to="/datas">
-                Ver celebrações
+              <Button as={Link} to="/funcionarios">
+                Ver funcionários
               </Button>
             </Style.Actions>
           </Card>
@@ -105,7 +105,7 @@ export default function CelebrationImport() {
           <Card>
             <Style.Summary>
               <strong>{toCreate} para importar</strong>
-              <span>{preview.duplicates} já cadastrada(s)</span>
+              <span>{preview.duplicates} já na tabela</span>
               <span>{preview.errors} com erro</span>
             </Style.Summary>
             {preview.errors > 0 && (
@@ -117,7 +117,7 @@ export default function CelebrationImport() {
                 <thead>
                   <tr>
                     <th>Linha</th>
-                    <th>Nome ou título</th>
+                    <th>Nome</th>
                     <th>Situação</th>
                     <th>Detalhes</th>
                   </tr>
@@ -144,9 +144,9 @@ export default function CelebrationImport() {
                 disabled={pending || preview.errors > 0 || toCreate === 0}
                 onClick={() => void confirmImport()}
               >
-                {pending ? "Importando…" : `Importar ${toCreate} data(s)`}
+                {pending ? "Importando…" : `Importar ${toCreate} funcionário(s)`}
               </Button>
-              <Button as={Link} to="/datas" $variant="ghost">
+              <Button as={Link} to="/funcionarios" $variant="ghost">
                 Cancelar
               </Button>
             </Style.Actions>

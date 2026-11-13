@@ -1,0 +1,274 @@
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import ChannelSelect from "../../components/channel-select";
+import DateInput from "../../components/date-input";
+import MessageEditor from "../../components/message-editor";
+import { describeError } from "../../hooks/useApiResource";
+import type { AiSettings } from "../../services/ai-settings";
+import {
+  createNotice,
+  deleteNotice,
+  previewNoticeAi,
+  updateNotice,
+  type Notice,
+  type NoticeInput,
+  type NoticeRecurrence,
+} from "../../services/celebrations";
+import type { AnnouncementChannel } from "../../services/channels";
+import { Button, Card, ErrorText, Field, FormRow, Muted, SectionTitle, Toggle } from "../../styles/ui";
+import { storageToText, textToStorage, yearsLabel } from "../../utils/dates";
+import { collapseSpaces, lastGrapheme } from "../../utils/format";
+import { fillPlaceholders, NOTICE_PLACEHOLDERS } from "../../utils/placeholders";
+import { companyStyle } from "../../utils/message-style";
+import * as Style from "../celebrations/styled";
+
+const BLANK: NoticeInput = {
+  emoji: "📣",
+  title: "",
+  active: true,
+  recurrence: "YEARLY",
+  day: 1,
+  month: 1,
+  year: null,
+  time: "09:00",
+  channelId: null,
+  useAi: false,
+  aiInstructions: null,
+  aiLength: "MEDIUM",
+  aiTones: [],
+  baseText: "Hoje é {Título}! 🎉",
+};
+
+interface Props {
+  notice: Notice | null;
+  channels: AnnouncementChannel[];
+  ai: AiSettings;
+  onDirtyChange: (dirty: boolean) => void;
+  onSaved: (notice: Notice) => void;
+  onDeleted: (id: string) => void;
+}
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** Formulário de um anúncio: título, quando (todo ano ou uma vez), onde, a mensagem e o estilo da IA. */
+export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSaved, onDeleted }: Props) {
+  const initial: NoticeInput = notice ? withoutId(notice) : { ...BLANK, ...companyStyle(ai) };
+  const [values, setValues] = useState(initial);
+  const [dateText, setDateText] = useState(
+    notice ? storageToText(`${notice.year ?? "-"}-${pad(notice.month)}-${pad(notice.day)}`) : "",
+  );
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  /** O erro da data só aparece depois de sair do campo ("20/" ainda está sendo digitado). */
+  const [dateChecked, setDateChecked] = useState(false);
+
+  function change(patch: Partial<NoticeInput>) {
+    setValues((current) => ({ ...current, ...patch }));
+    setSavedAt(null);
+    onDirtyChange(true);
+  }
+
+  const stored = textToStorage(dateText);
+  const date = stored ? /^(\d{4}|-)-(\d{2})-(\d{2})$/.exec(stored) : null;
+  const dateInvalid = dateChecked && dateText.trim() !== "" && stored === null;
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!date) {
+      setError("Informe a data: 20/11, ou 19/12/2026 para um aviso de um dia só.");
+      return;
+    }
+    const year = date[1] === "-" ? null : Number(date[1]);
+    if (values.recurrence === "ONCE" && year === null) {
+      setError("Aviso de um dia só precisa da data completa, com o ano (ex.: 19/12/2026).");
+      return;
+    }
+    setPending(true);
+    setError("");
+    try {
+      const input: NoticeInput = {
+        ...values,
+        title: collapseSpaces(values.title),
+        day: Number(date[3]),
+        month: Number(date[2]),
+        year,
+        aiInstructions: values.aiInstructions?.trim() || null,
+      };
+      const result = notice ? await updateNotice(notice.id, input) : await createNotice(input);
+      onSaved(result);
+      setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+    } catch (caught) {
+      setError(describeError(caught));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function remove() {
+    if (!notice || !window.confirm(`Excluir o anúncio "${notice.title}"?`)) return;
+    setPending(true);
+    setError("");
+    try {
+      await deleteNotice(notice.id);
+      onDeleted(notice.id);
+    } catch (caught) {
+      setError(describeError(caught));
+      setPending(false);
+    }
+  }
+
+  const example = exampleFor(values, date);
+
+  return (
+    <Card as="form" onSubmit={(event: FormEvent) => void save(event)} aria-label="Editar anúncio">
+      <Style.TopRow>
+        <Field>
+          Emoji
+          <input
+            value={values.emoji}
+            maxLength={16}
+            onChange={(event) => change({ emoji: lastGrapheme(event.target.value) })}
+          />
+        </Field>
+        <Field>
+          Título
+          <input
+            value={values.title}
+            maxLength={150}
+            required
+            placeholder="Ex.: Dia da Consciência Negra"
+            onChange={(event) => change({ title: event.target.value })}
+            onBlur={() => values.title !== collapseSpaces(values.title) && change({ title: collapseSpaces(values.title) })}
+          />
+        </Field>
+        <Toggle>
+          <input type="checkbox" checked={values.active} onChange={(event) => change({ active: event.target.checked })} />
+          <span>
+            <strong>{values.active ? "Ativo" : "Pausado"}</strong>
+          </span>
+        </Toggle>
+      </Style.TopRow>
+
+      <SectionTitle>Quando postar</SectionTitle>
+      <FormRow $columns={3}>
+        <Field>
+          Repetição
+          <select
+            value={values.recurrence}
+            onChange={(event) => change({ recurrence: event.target.value as NoticeRecurrence })}
+          >
+            <option value="YEARLY">Todo ano</option>
+            <option value="ONCE">Uma vez só</option>
+          </select>
+        </Field>
+        <Field as="div">
+          Data
+          <DateInput
+            text={dateText}
+            invalid={dateInvalid}
+            placeholder={values.recurrence === "ONCE" ? "dd/mm/aaaa" : "dd/mm (ou dd/mm/aaaa)"}
+            onTextChange={(text) => {
+              setDateText(text);
+              setDateChecked(false);
+              change({});
+            }}
+            onCommit={() => setDateChecked(true)}
+            aria-label="Data"
+          />
+          <small>
+            {values.recurrence === "YEARLY"
+              ? "Com o ano (ex.: 01/08/2010), o texto pode usar {Anos}."
+              : "Data completa, com o ano."}
+          </small>
+        </Field>
+        <Field>
+          Horário
+          <input type="time" required value={values.time} onChange={(event) => change({ time: event.target.value })} />
+        </Field>
+      </FormRow>
+
+      <SectionTitle>Onde postar</SectionTitle>
+      <FormRow $columns={2}>
+        <ChannelSelect channels={channels} value={values.channelId} onChange={(channelId) => change({ channelId })} />
+      </FormRow>
+
+      <MessageEditor
+        values={values}
+        onChange={change}
+        placeholders={NOTICE_PLACEHOLDERS}
+        example={example.text}
+        ai={ai}
+        onPreview={() =>
+          previewNoticeAi({
+            name: values.title.trim() || "Título do anúncio",
+            baseText: values.baseText,
+            aiInstructions: values.aiInstructions,
+            aiLength: values.aiLength,
+            aiTones: values.aiTones,
+            values: example.values,
+            years: example.years,
+          })
+        }
+      />
+
+      {error && (
+        <ErrorText role="alert" style={{ marginTop: 16 }}>
+          {error}
+        </ErrorText>
+      )}
+      <Style.Actions>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Salvando…" : "Salvar"}
+        </Button>
+        {notice && (
+          <Button type="button" $variant="danger" disabled={pending} onClick={() => void remove()}>
+            Excluir
+          </Button>
+        )}
+        <Link to="/agenda">Ver na agenda →</Link>
+        {savedAt && <Muted>✓ Salvo às {savedAt}</Muted>}
+      </Style.Actions>
+    </Card>
+  );
+}
+
+/** Só os campos editáveis (sem id), no formato que a API recebe. */
+function withoutId(notice: Notice): NoticeInput {
+  return {
+    emoji: notice.emoji,
+    title: notice.title,
+    active: notice.active,
+    recurrence: notice.recurrence,
+    day: notice.day,
+    month: notice.month,
+    year: notice.year,
+    time: notice.time,
+    channelId: notice.channelId,
+    useAi: notice.useAi,
+    aiInstructions: notice.aiInstructions,
+    aiLength: notice.aiLength,
+    aiTones: notice.aiTones,
+    baseText: notice.baseText,
+  };
+}
+
+/** O texto com os marcadores preenchidos para a próxima vez que o anúncio sair. */
+function exampleFor(values: NoticeInput, date: RegExpExecArray | null) {
+  const title = values.title.trim() || "Título do anúncio";
+  const year = date && date[1] !== "-" ? Number(date[1]) : null;
+  const dayMonth = date ? `${date[3]}/${date[2]}` : "";
+  let years: number | null = null;
+  if (values.recurrence === "YEARLY" && year !== null && date) {
+    const now = new Date();
+    const thisYear = new Date(now.getFullYear(), Number(date[2]) - 1, Number(date[3]));
+    const target = thisYear < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? now.getFullYear() + 1 : now.getFullYear();
+    years = target - year > 0 ? target - year : null;
+  }
+  const placeholderValues = {
+    Título: title,
+    Anos: years === null ? "" : yearsLabel(years),
+    Data: dayMonth,
+  };
+  return { text: fillPlaceholders(values.baseText, placeholderValues), values: placeholderValues, years };
+}

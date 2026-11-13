@@ -1,139 +1,138 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import CelebrationItem from "../../components/celebration-item";
 import LoadState from "../../components/load-state";
-import { describeError, useApiResource } from "../../hooks/useApiResource";
-import {
-  deleteCelebration,
-  listCelebrations,
-  type Celebration,
-  type CelebrationType,
-} from "../../services/celebrations";
-import { Button, Card, ErrorText, Field, Muted, PageHeader } from "../../styles/ui";
-import { displayName, TYPE_INFO } from "../../utils/celebration-format";
+import { useApiResource } from "../../hooks/useApiResource";
+import { getAiSettings, type AiSettings } from "../../services/ai-settings";
+import { listTemplates, type CelebrationTemplate } from "../../services/celebrations";
+import { listChannels, type AnnouncementChannel } from "../../services/channels";
+import { getEmployeeTable, type EmployeeTable } from "../../services/employees";
+import { Button, StatusBadge } from "../../styles/ui";
+import TemplateEditor from "./editor";
 import * as Style from "./styled";
 
-type TypeFilter = CelebrationType | "ALL";
+interface PageData {
+  templates: CelebrationTemplate[];
+  table: EmployeeTable;
+  channels: AnnouncementChannel[];
+  ai: AiSettings;
+}
 
+/** Função de módulo = referência estável, exigida pelo useApiResource. */
+async function loadPage(signal: AbortSignal): Promise<PageData> {
+  const [templates, table, channels, ai] = await Promise.all([
+    listTemplates(signal),
+    getEmployeeTable(signal),
+    listChannels(signal),
+    getAiSettings(signal),
+  ]);
+  return { templates, table, channels, ai };
+}
+
+/**
+ * Celebrações: as regras que valem para todos os funcionários. "Aniversário" = todo ano na
+ * Data de Nascimento, às 09:00, no canal Geral. Cada funcionário com a data preenchida
+ * entra sozinho na Agenda.
+ */
 export default function Celebrations() {
-  const { state, reload } = useApiResource(listCelebrations);
-
+  const { state, reload } = useApiResource(loadPage);
   return (
-    <>
-      <PageHeader>
-        <div>
-          <h1>Celebrações</h1>
-          <Muted>Tudo o que está cadastrado, na ordem do calendário.</Muted>
-        </div>
-        <Style.HeaderActions>
-          <Button as={Link} to="/datas/importar" $variant="ghost">
-            Importar planilha
-          </Button>
-          <Button as={Link} to="/datas/nova">
-            + Nova celebração
-          </Button>
-        </Style.HeaderActions>
-      </PageHeader>
-
-      <LoadState state={state} onRetry={reload}>
-        {(celebrations) => <CelebrationList celebrations={celebrations} onChanged={reload} />}
-      </LoadState>
-    </>
+    <LoadState state={state} onRetry={reload}>
+      {(data) => <CelebrationsView initial={data} />}
+    </LoadState>
   );
 }
 
-function CelebrationList({
-  celebrations,
-  onChanged,
-}: {
-  celebrations: Celebration[];
-  onChanged: () => void;
-}) {
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
-  const [search, setSearch] = useState("");
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const currentYear = new Date().getFullYear();
+const NEW = "new";
 
-  // Filtro calculado a cada render a partir do estado — não precisa de outro useState.
-  const term = search.trim().toLowerCase();
-  const visible = celebrations.filter(
-    (celebration) =>
-      (typeFilter === "ALL" || celebration.type === typeFilter) &&
-      displayName(celebration).toLowerCase().includes(term),
-  );
+function CelebrationsView({ initial }: { initial: PageData }) {
+  const [templates, setTemplates] = useState(initial.templates);
+  const [selectedId, setSelectedId] = useState<string>(initial.templates[0]?.id ?? NEW);
+  const [dirty, setDirty] = useState(false);
 
-  async function remove(celebration: Celebration) {
-    if (!window.confirm(`Remover "${displayName(celebration)}"?`)) return;
-    setDeletingId(celebration.id);
-    setError("");
-    try {
-      await deleteCelebration(celebration.id);
-      onChanged();
-    } catch (caught) {
-      setError(describeError(caught));
-      setDeletingId(null);
-    }
+  const presets = templates.filter((template) => template.preset);
+  const custom = templates.filter((template) => !template.preset);
+  const selected = templates.find((template) => template.id === selectedId) ?? null;
+
+  function select(id: string) {
+    if (id === selectedId) return;
+    if (dirty && !window.confirm("Descartar as alterações que não foram salvas?")) return;
+    setDirty(false);
+    setSelectedId(id);
   }
 
+  function saved(template: CelebrationTemplate) {
+    setTemplates((list) =>
+      list.some((item) => item.id === template.id)
+        ? list.map((item) => (item.id === template.id ? template : item))
+        : [...list, template],
+    );
+    setDirty(false);
+    setSelectedId(template.id);
+  }
+
+  function removed(id: string) {
+    const rest = templates.filter((item) => item.id !== id);
+    setTemplates(rest);
+    setDirty(false);
+    setSelectedId(rest[0]?.id ?? NEW);
+  }
+
+  const item = (template: CelebrationTemplate) => (
+    <li key={template.id}>
+      <Style.ListItem
+        type="button"
+        $selected={template.id === selectedId}
+        aria-current={template.id === selectedId || undefined}
+        onClick={() => select(template.id)}
+      >
+        <span aria-hidden>{template.emoji}</span>
+        <strong>{template.name}</strong>
+        <StatusBadge $on={template.active}>{template.active ? "Ativa" : "Pausada"}</StatusBadge>
+      </Style.ListItem>
+    </li>
+  );
+
   return (
-    <Card>
-      <Style.Filters>
-        <Field>
-          Tipo
-          <select
-            value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value as TypeFilter)}
-          >
-            <option value="ALL">Todos</option>
-            {/* Object.entries(TYPE_INFO) = [["BIRTHDAY", {emoji, label}], ...] */}
-            {Object.entries(TYPE_INFO).map(([type, info]) => (
-              <option key={type} value={type}>
-                {info.emoji} {info.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field>
-          Buscar
-          <input
-            type="search"
-            placeholder="Nome ou título"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </Field>
-      </Style.Filters>
+    <Style.Layout>
+      <Style.Sidebar aria-label="Celebrações">
+        <Style.SidebarHeader>
+          <h1>Celebrações</h1>
+          <Button type="button" onClick={() => select(NEW)}>
+            + Nova
+          </Button>
+        </Style.SidebarHeader>
 
-      {error && <ErrorText role="alert">{error}</ErrorText>}
+        <Style.Group>Padrão</Style.Group>
+        <Style.List>{presets.map(item)}</Style.List>
 
-      {visible.length === 0 ? (
-        <Muted>{celebrations.length === 0 ? "Nenhuma celebração cadastrada ainda." : "Nada encontrado."}</Muted>
-      ) : (
+        <Style.Group>Personalizadas</Style.Group>
         <Style.List>
-          {visible.map((celebration) => (
-            <CelebrationItem
-              key={celebration.id}
-              celebration={celebration}
-              onYear={currentYear}
-              aside={
-                <>
-                  <Button as={Link} to={`/datas/${celebration.id}`} $variant="ghost">
-                    Editar
-                  </Button>
-                  <Button
-                    $variant="danger"
-                    disabled={deletingId === celebration.id}
-                    onClick={() => void remove(celebration)}
-                  >
-                    {deletingId === celebration.id ? "Removendo…" : "Remover"}
-                  </Button>
-                </>
-              }
-            />
-          ))}
+          {custom.map(item)}
+          {selectedId === NEW && (
+            <li>
+              <Style.ListItem type="button" $selected aria-current>
+                <span aria-hidden>✨</span>
+                <strong>Nova celebração</strong>
+              </Style.ListItem>
+            </li>
+          )}
         </Style.List>
-      )}
-    </Card>
+        {custom.length === 0 && selectedId !== NEW && (
+          <Style.EmptyHint>Crie uma, como “Aniversário + hobby” ou “10 anos de casa”.</Style.EmptyHint>
+        )}
+      </Style.Sidebar>
+
+      {/* key: trocar de celebração recria o formulário com os valores dela. */}
+      <TemplateEditor
+        key={selectedId}
+        template={selected}
+        fields={initial.table.fields}
+        employees={initial.table.employees}
+        channels={initial.channels}
+        ai={initial.ai}
+        onDirtyChange={setDirty}
+        onSaved={saved}
+        onDeleted={removed}
+      />
+    </Style.Layout>
   );
 }

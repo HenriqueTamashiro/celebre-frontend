@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import type { ImportRowStatus } from "../../services/celebrations";
+import type { ImportRowStatus } from "../../services/employees";
 
 export const Section = styled.div`
   display: grid;
