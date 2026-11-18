@@ -1,0 +1,107 @@
+name: Deploy Celebre Frontend
+
+# Um deploy espera o anterior terminar.
+concurrency: production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deployment:
+    runs-on: ubuntu-latest
+    environment: main
+    timeout-minutes: 20
+    env:
+      NODE_VERSION: 24
+      APP_DIR: Celebre-frontend
+      PUBLIC_DIR: /var/www/celebre
+      RELEASE_NAME: release.tgz
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Build aqui só valida: se não compilar, nada chega à VM.
+      - name: Build
+        run: npm run build
+
+      # Vai o código-fonte: o build de verdade roda na VM, com o .env de lá
+      # (as variáveis VITE_* entram no JavaScript na hora do build).
+      - name: Package application
+        run: |
+          tar -czf "${{ env.RELEASE_NAME }}" \
+            package.json \
+            package-lock.json \
+            index.html \
+            vite.config.ts \
+            tsconfig.json \
+            tsconfig.app.json \
+            tsconfig.node.json \
+            src \
+            $( [ -d public ] && echo public )
+
+      - name: Upload release to VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          source: ${{ env.RELEASE_NAME }}
+          target: '/tmp/celebre-frontend'
+          overwrite: true
+
+      - name: Deploy frontend on VM
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+
+            APP_PATH="$HOME/${{ env.APP_DIR }}"
+            PUBLIC_DIR="${{ env.PUBLIC_DIR }}"
+            RELEASE_PATH="/tmp/celebre-frontend/${{ env.RELEASE_NAME }}"
+
+            # 1. Código novo (src e public antigos saem; .env e node_modules ficam)
+            mkdir -p "$APP_PATH"
+            rm -rf "$APP_PATH/src" "$APP_PATH/public"
+            tar -xzf "$RELEASE_PATH" -C "$APP_PATH"
+            rm -rf /tmp/celebre-frontend
+
+            # 2. Build com o .env da VM
+            cd "$APP_PATH"
+            npm ci --no-audit --no-fund
+            npm run build
+
+            # 3. Publica o dist/ trocando a pasta de uma vez (sem site pela metade)
+            sudo rm -rf "$PUBLIC_DIR.new" "$PUBLIC_DIR.old"
+            sudo cp -a dist "$PUBLIC_DIR.new"
+            sudo chmod -R a+rX "$PUBLIC_DIR.new"
+            if [ -d "$PUBLIC_DIR" ]; then sudo mv "$PUBLIC_DIR" "$PUBLIC_DIR.old"; fi
+            sudo mv "$PUBLIC_DIR.new" "$PUBLIC_DIR"
+            sudo rm -rf "$PUBLIC_DIR.old"
+
+            # 4. Confere se o nginx entrega a página
+            if curl -fsS http://localhost/ | grep -q '<div id="root">'; then
+              echo "Frontend no ar"
+            else
+              echo "nginx não entregou o index.html do frontend" >&2
+              exit 1
+            fi
