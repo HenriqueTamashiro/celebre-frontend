@@ -134,3 +134,16 @@ export const previewCelebrationAi = (input: AiPreviewInput) =>
 
 export const previewNoticeAi = (input: AiPreviewInput) =>
   apiFetch<AiTestResult>("/notices/ai-preview", { method: "POST", body: input });
+
+/** O que a IA recebe numa publicação: as regras fixas (system) e o pedido montado do formulário (prompt). */
+export interface AiPromptPreview {
+  system: string;
+  prompt: string;
+}
+
+/** Não chama a IA: só monta o texto, igual à publicação de verdade (sem custo). */
+export const celebrationAiPrompt = (input: AiPreviewInput, signal?: AbortSignal) =>
+  apiFetch<AiPromptPreview>("/celebrations/ai-prompt", { method: "POST", body: input, signal });
+
+export const noticeAiPrompt = (input: AiPreviewInput, signal?: AbortSignal) =>
+  apiFetch<AiPromptPreview>("/notices/ai-prompt", { method: "POST", body: input, signal });

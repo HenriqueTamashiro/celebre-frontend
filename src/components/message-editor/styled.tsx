@@ -1,5 +1,35 @@
 import styled from "styled-components";
 
+/** "O que a IA recebe": mesmo visual do "Prompt enviado à IA" da Agenda. */
+export const PromptBox = styled.details`
+  margin-top: 14px;
+
+  > summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+
+  details > summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    margin-top: 8px;
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
+export const PromptText = styled.pre`
+  margin: 6px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: ${({ theme }) => theme.colors.surfaceRaised};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+`;
+
 export const TextAndExample = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

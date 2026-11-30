@@ -5,6 +5,7 @@ import MessageEditor from "../../components/message-editor";
 import { describeError } from "../../hooks/useApiResource";
 import type { AiSettings } from "../../services/ai-settings";
 import {
+  celebrationAiPrompt,
   createTemplate,
   deleteTemplate,
   previewCelebrationAi,
@@ -237,19 +238,19 @@ export default function TemplateEditor({
         example={example?.text ?? null}
         exampleHint={example ? `Com ${example.name}, em ${example.date}.` : undefined}
         ai={ai}
-        onPreview={() =>
-          // Sem ninguém com a data, o backend usa um nome de exemplo ("Maria Silva").
-          previewCelebrationAi({
-            name: values.name,
-            preset: template?.preset ?? null,
-            baseText: values.baseText,
-            aiInstructions: values.aiInstructions,
-            aiLength: values.aiLength,
-            aiTones: values.aiTones,
-            values: example?.values ?? {},
-            years: example?.years ?? null,
-          })
-        }
+        // Sem ninguém com a data, o backend usa um nome de exemplo ("Maria Silva").
+        aiRequest={{
+          name: values.name.trim() || "Nova celebração",
+          preset: template?.preset ?? null,
+          baseText: values.baseText,
+          aiInstructions: values.aiInstructions,
+          aiLength: values.aiLength,
+          aiTones: values.aiTones,
+          values: example?.values ?? {},
+          years: example?.years ?? null,
+        }}
+        onPreview={previewCelebrationAi}
+        loadPrompt={celebrationAiPrompt}
       />
 
       {error && (

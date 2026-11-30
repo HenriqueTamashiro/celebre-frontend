@@ -8,6 +8,7 @@ import type { AiSettings } from "../../services/ai-settings";
 import {
   createNotice,
   deleteNotice,
+  noticeAiPrompt,
   previewNoticeAi,
   updateNotice,
   type Notice,
@@ -199,17 +200,17 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
         placeholders={NOTICE_PLACEHOLDERS}
         example={example.text}
         ai={ai}
-        onPreview={() =>
-          previewNoticeAi({
-            name: values.title.trim() || "Título do anúncio",
-            baseText: values.baseText,
-            aiInstructions: values.aiInstructions,
-            aiLength: values.aiLength,
-            aiTones: values.aiTones,
-            values: example.values,
-            years: example.years,
-          })
-        }
+        aiRequest={{
+          name: values.title.trim() || "Título do anúncio",
+          baseText: values.baseText,
+          aiInstructions: values.aiInstructions,
+          aiLength: values.aiLength,
+          aiTones: values.aiTones,
+          values: example.values,
+          years: example.years,
+        }}
+        onPreview={previewNoticeAi}
+        loadPrompt={noticeAiPrompt}
       />
 
       {error && (

@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { describeError } from "../../hooks/useApiResource";
 import type { AiSettings, AiTestResult, GreetingLength } from "../../services/ai-settings";
+import type { AiPreviewInput, AiPromptPreview } from "../../services/celebrations";
 import { Button, Chip, ChipList, Field, FormRow, Muted, SectionTitle, Toggle } from "../../styles/ui";
 import { collapseSpaces } from "../../utils/format";
 import * as Style from "./styled";
@@ -27,9 +28,15 @@ interface Props {
   exampleHint?: string;
   /** Configuração da aba de IA: se está ligada, tamanhos e tons padrão. */
   ai: AiSettings;
-  /** Gera uma mensagem de exemplo com a IA, com o estilo que está na tela. */
-  onPreview: () => Promise<AiTestResult>;
+  /** O formulário como está (sem salvar) + os valores de uma pessoa de exemplo. */
+  aiRequest: AiPreviewInput;
+  /** Gera uma mensagem de exemplo com a IA, com o estilo que está na tela (chamada paga). */
+  onPreview: (input: AiPreviewInput) => Promise<AiTestResult>;
+  /** Monta o que a IA receberia, sem chamá-la (grátis). */
+  loadPrompt: (input: AiPreviewInput, signal: AbortSignal) => Promise<AiPromptPreview>;
 }
+
+const PROMPT_DELAY_MS = 400;
 
 type Target = "baseText" | "aiInstructions";
 
@@ -40,13 +47,53 @@ type Target = "baseText" | "aiInstructions";
  * - "Gerar exemplo com IA", para ver o resultado antes de salvar.
  * Clicar num marcador insere no campo onde o cursor estava (texto-base, por padrão).
  */
-export default function MessageEditor({ values, onChange, placeholders, example, exampleHint, ai, onPreview }: Props) {
+export default function MessageEditor({
+  values,
+  onChange,
+  placeholders,
+  example,
+  exampleHint,
+  ai,
+  aiRequest,
+  onPreview,
+  loadPrompt,
+}: Props) {
   const baseTextRef = useRef<HTMLTextAreaElement>(null);
   const instructionsRef = useRef<HTMLTextAreaElement>(null);
   const lastFocused = useRef<Target>("baseText");
   const [newTone, setNewTone] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<AiTestResult | null>(null);
+  const [prompt, setPrompt] = useState<AiPromptPreview | null>(null);
+  const [promptError, setPromptError] = useState("");
+
+  // O objeto aiRequest é recriado a cada render; o texto dele só muda quando o formulário muda.
+  const requestKey = JSON.stringify(aiRequest);
+
+  /**
+   * "O que a IA recebe": remonta 400 ms depois da última tecla. O backend monta com as
+   * mesmas funções da publicação, então a prévia nunca diverge do que é enviado.
+   * O AbortController cancela a busca anterior se a pessoa continuar digitando.
+   */
+  useEffect(() => {
+    if (!values.useAi) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      loadPrompt(JSON.parse(requestKey) as AiPreviewInput, controller.signal).then(
+        (result) => {
+          setPrompt(result);
+          setPromptError("");
+        },
+        (caught: unknown) => {
+          if (!controller.signal.aborted) setPromptError(describeError(caught));
+        },
+      );
+    }, PROMPT_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [requestKey, values.useAi, loadPrompt]);
 
   const aiActive = ai.enabled && ai.key.source !== "none";
   const tones = values.aiTones.length > 0 ? values.aiTones : ai.defaultTones;
@@ -85,7 +132,7 @@ export default function MessageEditor({ values, onChange, placeholders, example,
     setPreviewing(true);
     setPreview(null);
     try {
-      setPreview(await onPreview());
+      setPreview(await onPreview(aiRequest));
     } catch (caught) {
       setPreview({ ok: false, error: describeError(caught) });
     } finally {
@@ -225,6 +272,27 @@ export default function MessageEditor({ values, onChange, placeholders, example,
               @menções ou longas demais são descartadas.
             </small>
           </Field>
+
+          <Style.PromptBox open>
+            <summary>O que a IA recebe</summary>
+            <Muted style={{ fontSize: "0.8rem" }}>
+              Atualiza enquanto você edita. O nome nunca vai para a IA: {"{pessoa}"} vira a @menção na hora de
+              publicar, e {"{primeiro_nome}"} vira o primeiro nome.
+            </Muted>
+            {promptError ? (
+              <Style.PromptText role="alert">{promptError}</Style.PromptText>
+            ) : prompt ? (
+              <>
+                <Style.PromptText aria-label="Pedido enviado à IA">{prompt.prompt}</Style.PromptText>
+                <details>
+                  <summary>Regras fixas do Celebre (valem para toda mensagem)</summary>
+                  <Style.PromptText aria-label="Regras enviadas à IA">{prompt.system}</Style.PromptText>
+                </details>
+              </>
+            ) : (
+              <Muted style={{ fontSize: "0.8rem" }}>Montando…</Muted>
+            )}
+          </Style.PromptBox>
 
           <Style.PreviewRow>
             <Button type="button" $variant="ghost" disabled={previewing || !aiActive} onClick={() => void generate()}>
