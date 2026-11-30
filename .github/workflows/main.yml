@@ -16,6 +16,7 @@ jobs:
     env:
       NODE_VERSION: 24
       APP_DIR: Celebre-frontend
+      APP_DOMAIN: celebre.solotecnologia.com.br
       PUBLIC_DIR: /var/www/celebre
       RELEASE_NAME: release.tgz
 
@@ -98,8 +99,10 @@ jobs:
             sudo mv "$PUBLIC_DIR.new" "$PUBLIC_DIR"
             sudo rm -rf "$PUBLIC_DIR.old"
 
-            # 4. Confere se o nginx entrega a página
-            if curl -fsS http://localhost/ | grep -q '<div id="root">'; then
+            # 4. Confere se o nginx entrega a página. Pelo HTTPS do domínio, mas resolvido para
+            # esta máquina (--resolve): "http://localhost" não bate com o server_name do nginx
+            # (404) e a porta 80 só redireciona para o HTTPS (301).
+            if curl -fsS --resolve "${{ env.APP_DOMAIN }}:443:127.0.0.1" "https://${{ env.APP_DOMAIN }}/" | grep -q '<div id="root">'; then
               echo "Frontend no ar"
             else
               echo "nginx não entregou o index.html do frontend" >&2
