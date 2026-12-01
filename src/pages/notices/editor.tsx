@@ -39,6 +39,8 @@ const BLANK: NoticeInput = {
   aiLength: "MEDIUM",
   aiTones: [],
   baseText: "Hoje é {Título}! 🎉",
+  mentions: [],
+  imageFile: null,
 };
 
 interface Props {
@@ -209,6 +211,7 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
           aiPrompt: values.aiPrompt,
           aiLength: values.aiLength,
           aiTones: values.aiTones,
+          mentions: values.mentions,
           values: example.values,
           years: example.years,
         }}
@@ -255,6 +258,8 @@ function withoutId(notice: Notice): NoticeInput {
     aiLength: notice.aiLength,
     aiTones: notice.aiTones,
     baseText: notice.baseText,
+    mentions: notice.mentions,
+    imageFile: notice.imageFile,
   };
 }
 

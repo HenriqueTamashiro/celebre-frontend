@@ -2,8 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { describeError } from "../../hooks/useApiResource";
 import type { AiSettings, AiTestResult, GreetingLength } from "../../services/ai-settings";
-import type { AiPreviewInput, AiPromptPreview } from "../../services/celebrations";
-import { Button, Chip, ChipList, Field, FormRow, Muted, SectionTitle, Toggle } from "../../styles/ui";
+import {
+  imageUrl,
+  uploadImage,
+  type AiPreviewInput,
+  type AiPromptPreview,
+  type Mention,
+} from "../../services/celebrations";
+import { getEmployeeTable } from "../../services/employees";
+import { Button, Chip, ChipList, ErrorText, Field, FormRow, Muted, SectionTitle, Toggle } from "../../styles/ui";
 import { collapseSpaces } from "../../utils/format";
 import * as Style from "./styled";
 
@@ -18,7 +25,20 @@ export interface MessageValues {
   /** Vazio: os tons padrão. */
   aiTones: string[];
   baseText: string;
+  /** Pessoas marcadas com {@Nome} no texto-base. */
+  mentions: Mention[];
+  /** Imagem do post. null: sem imagem. */
+  imageFile: string | null;
 }
+
+/** "{@Diego Manarelli}" no texto-base (o mesmo formato que o backend lê). */
+const MENTION_TOKEN = /\{@([^{}\n]{1,150})\}/g;
+const MAX_MENTIONS = 10;
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const PEOPLE_SHOWN = 8;
+
+/** Prévia: "{@Diego Manarelli}" → "@Diego Manarelli". */
+const withMentionNames = (text: string) => text.replace(MENTION_TOKEN, (_, name: string) => `@${name.trim()}`);
 
 interface Props {
   values: MessageValues;
@@ -77,6 +97,13 @@ export default function MessageEditor({
   const [preview, setPreview] = useState<AiTestResult | null>(null);
   const [prompt, setPrompt] = useState<AiPromptPreview | null>(null);
   const [promptError, setPromptError] = useState("");
+  // "@ Marcar pessoa": os funcionários com conta Microsoft (carregados ao abrir).
+  const [picking, setPicking] = useState(false);
+  const [people, setPeople] = useState<Mention[] | null>(null);
+  const [peopleError, setPeopleError] = useState("");
+  const [query, setQuery] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState("");
 
   // O objeto aiRequest é recriado a cada render; o texto dele só muda quando o formulário muda.
   const requestKey = JSON.stringify(aiRequest);
@@ -141,6 +168,57 @@ export default function MessageEditor({
     setNewTone("");
   }
 
+  async function openPicker() {
+    setPicking((open) => !open);
+    if (people) return;
+    try {
+      const table = await getEmployeeTable();
+      // Só quem tem conta Microsoft pode ser @mencionado no Teams.
+      setPeople(
+        table.employees
+          .filter((employee) => employee.aadObjectId)
+          .map((employee) => ({ aadObjectId: employee.aadObjectId!, name: employee.name }))
+          .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+      );
+    } catch (caught) {
+      setPeopleError(describeError(caught));
+    }
+  }
+
+  /** Insere "{@Nome}" no texto-base (onde estava o cursor) e guarda quem é a pessoa. */
+  function mention(person: Mention) {
+    insert(`@${person.name}`, "baseText");
+    if (!values.mentions.some((item) => item.aadObjectId === person.aadObjectId)) {
+      onChange({ mentions: [...values.mentions, person] });
+    }
+    setPicking(false);
+    setQuery("");
+  }
+
+  async function chooseImage(file: File | undefined) {
+    if (!file) return;
+    setImageError("");
+    if (file.size > MAX_IMAGE_BYTES) {
+      setImageError("A imagem pode ter no máximo 3 MB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const { imageFile } = await uploadImage(file);
+      onChange({ imageFile });
+    } catch (caught) {
+      setImageError(describeError(caught));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const search = query.trim().toLocaleLowerCase("pt-BR");
+  const matches = (people ?? [])
+    .filter((person) => person.name.toLocaleLowerCase("pt-BR").includes(search))
+    .slice(0, PEOPLE_SHOWN);
+  const mentionCount = new Set([...values.baseText.matchAll(MENTION_TOKEN)].map((match) => match[1])).size;
+
   async function generate() {
     setPreviewing(true);
     setPreview(null);
@@ -170,7 +248,10 @@ export default function MessageEditor({
         </Field>
         <div>
           <Style.ExampleLabel>Exemplo</Style.ExampleLabel>
-          <Style.Example>{example ?? "Sem exemplo: ninguém tem essa data preenchida ainda."}</Style.Example>
+          <Style.Example>
+            {example === null ? "Sem exemplo: ninguém tem essa data preenchida ainda." : withMentionNames(example)}
+            {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
+          </Style.Example>
           {exampleHint && <Style.Hint>{exampleHint}</Style.Hint>}
         </div>
       </Style.TextAndExample>
@@ -181,7 +262,80 @@ export default function MessageEditor({
             {`{${name}}`}
           </Chip>
         ))}
+        <Chip
+          type="button"
+          aria-expanded={picking}
+          disabled={mentionCount >= MAX_MENTIONS}
+          title="Marcar uma pessoa: ela recebe a notificação do Teams"
+          onClick={() => void openPicker()}
+        >
+          @ Marcar pessoa
+        </Chip>
       </ChipList>
+
+      {picking && (
+        <Style.MentionPicker>
+          <input
+            autoFocus
+            placeholder="Buscar pelo nome"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setPicking(false);
+              if (event.key === "Enter") {
+                event.preventDefault(); // Enter marca a primeira pessoa, não envia o formulário
+                if (matches[0]) mention(matches[0]);
+              }
+            }}
+          />
+          {peopleError ? (
+            <small role="alert">{peopleError}</small>
+          ) : people === null ? (
+            <small>Carregando…</small>
+          ) : matches.length === 0 ? (
+            <small>Ninguém encontrado. Só funcionários com conta Microsoft podem ser marcados.</small>
+          ) : (
+            <ul>
+              {matches.map((person) => (
+                <li key={person.aadObjectId}>
+                  <button type="button" onClick={() => mention(person)}>
+                    {person.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <small>No texto fica {"{@Nome}"}; no Teams vira a @menção, e a pessoa é notificada.</small>
+        </Style.MentionPicker>
+      )}
+
+      <SectionTitle>Imagem</SectionTitle>
+      <Style.ImageRow>
+        {values.imageFile && <img src={imageUrl(values.imageFile)} alt="Imagem do post" />}
+        <Button as="label" $variant="ghost" style={{ cursor: uploading ? "wait" : "pointer" }}>
+          {uploading ? "Enviando…" : values.imageFile ? "Trocar imagem" : "🖼️ Escolher imagem"}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/gif"
+            hidden
+            disabled={uploading}
+            onChange={(event) => {
+              void chooseImage(event.target.files?.[0]);
+              event.target.value = ""; // permite escolher o mesmo arquivo de novo
+            }}
+          />
+        </Button>
+        {values.imageFile && (
+          <Style.LinkButton type="button" onClick={() => onChange({ imageFile: null })}>
+            Remover imagem
+          </Style.LinkButton>
+        )}
+        <Muted style={{ fontSize: "0.8rem" }}>
+          PNG, JPEG ou GIF, até 3 MB. Vai abaixo do texto, no mesmo post. Não use imagens confidenciais: quem tiver o
+          link consegue abrir.
+        </Muted>
+      </Style.ImageRow>
+      {imageError && <ErrorText role="alert">{imageError}</ErrorText>}
 
       <SectionTitle>Estilo da IA</SectionTitle>
       <Toggle>

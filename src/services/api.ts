@@ -50,6 +50,26 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** Endereço completo de um caminho da API. Ex.: apiUrl("/uploads/a/b.png") → "/api/uploads/a/b.png" */
+export const apiUrl = (path: string) => `${API_BASE_URL}${path}`;
+
+/**
+ * Envio de arquivo (multipart). Sem "Content-Type": o navegador coloca o
+ * "multipart/form-data; boundary=…" certo para o FormData.
+ */
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const headers = new Headers();
+  const token = getSession();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(apiUrl(path), { method: "POST", headers, body: form });
+  if (!response.ok) {
+    // 413: o servidor cortou o envio antes de ler (arquivo grande demais).
+    if (response.status === 413) throw new ApiError(413, "A imagem pode ter no máximo 3 MB.");
+    throw new ApiError(response.status, await readErrorMessage(response));
+  }
+  return (await response.json()) as T;
+}
+
 /** `message` pode ser texto ou lista (erros de validação de vários campos). */
 async function readErrorMessage(response: Response): Promise<string> {
   try {

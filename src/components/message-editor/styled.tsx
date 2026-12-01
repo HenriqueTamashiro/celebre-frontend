@@ -192,3 +192,78 @@ export const PreviewResult = styled.div<{ $ok: boolean }>`
     overflow-wrap: anywhere;
   }
 `;
+
+/** "@ Marcar pessoa": busca e lista curta de funcionários. */
+export const MentionPicker = styled.div`
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px;
+  max-width: 420px;
+  border-radius: 10px;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surfaceRaised};
+
+  input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    background: ${({ theme }) => theme.colors.surface};
+    color: ${({ theme }) => theme.colors.text};
+    font: inherit;
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  li button {
+    width: 100%;
+    text-align: left;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: ${({ theme }) => theme.colors.text};
+    font: inherit;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: ${({ theme }) => theme.colors.primarySoft};
+    }
+  }
+
+  small {
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+`;
+
+/** Imagem do post: miniatura + ações. */
+export const ImageRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+
+  img {
+    max-width: 180px;
+    max-height: 180px;
+    border-radius: 8px;
+    border: 1px solid ${({ theme }) => theme.colors.border};
+  }
+`;
+
+/** A imagem dentro do quadro "Exemplo", como sai no Teams (abaixo do texto). */
+export const ExampleImage = styled.img`
+  display: block;
+  margin-top: 10px;
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 6px;
+`;

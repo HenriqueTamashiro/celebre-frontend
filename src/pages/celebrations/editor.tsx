@@ -40,6 +40,8 @@ const BLANK: CelebrationTemplateInput = {
   aiLength: "MEDIUM",
   aiTones: [],
   baseText: "✨ Hoje celebramos {Nome}!",
+  mentions: [],
+  imageFile: null,
 };
 
 interface Props {
@@ -249,6 +251,7 @@ export default function TemplateEditor({
           aiPrompt: values.aiPrompt,
           aiLength: values.aiLength,
           aiTones: values.aiTones,
+          mentions: values.mentions,
           values: example?.values ?? {},
           years: example?.years ?? null,
         }}
@@ -297,6 +300,8 @@ function withoutIds(template: CelebrationTemplate): CelebrationTemplateInput {
     aiLength: template.aiLength,
     aiTones: template.aiTones,
     baseText: template.baseText,
+    mentions: template.mentions,
+    imageFile: template.imageFile,
   };
 }
 

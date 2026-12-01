@@ -1,5 +1,11 @@
 import type { AiTestResult, GreetingLength } from "./ai-settings";
-import { apiFetch } from "./api";
+import { apiFetch, apiUpload, apiUrl } from "./api";
+
+/** Pessoa marcada com @ no texto-base: "{@Diego Manarelli}" vira a @menção no Teams. */
+export interface Mention {
+  aadObjectId: string;
+  name: string;
+}
 
 /** ANNUAL: todo ano na data. AFTER_DAYS: uma vez, N dias depois da data (0 = no próprio dia). */
 export type CelebrationRule = "ANNUAL" | "AFTER_DAYS";
@@ -33,6 +39,10 @@ export interface CelebrationTemplate {
   /** Tons sorteados a cada mensagem. Vazio: os tons padrão. */
   aiTones: string[];
   baseText: string;
+  /** Pessoas marcadas com {@Nome} no texto-base. */
+  mentions: Mention[];
+  /** Imagem do post ("<organização>/<arquivo>.png"). null: sem imagem. */
+  imageFile: string | null;
 }
 
 export type CelebrationTemplateInput = Omit<CelebrationTemplate, "id" | "preset">;
@@ -72,6 +82,10 @@ export interface Notice {
   /** Tons sorteados a cada mensagem. Vazio: os tons padrão. */
   aiTones: string[];
   baseText: string;
+  /** Pessoas marcadas com {@Nome} no texto-base. */
+  mentions: Mention[];
+  /** Imagem do post ("<organização>/<arquivo>.png"). null: sem imagem. */
+  imageFile: string | null;
 }
 
 export type NoticeInput = Omit<Notice, "id">;
@@ -130,6 +144,7 @@ export interface AiPreviewInput {
   aiPrompt: string | null;
   aiLength: GreetingLength;
   aiTones: string[];
+  mentions: Mention[];
   values: Record<string, string>;
   years: number | null;
 }
@@ -154,3 +169,13 @@ export const celebrationAiPrompt = (input: AiPreviewInput, signal?: AbortSignal)
 
 export const noticeAiPrompt = (input: AiPreviewInput, signal?: AbortSignal) =>
   apiFetch<AiPromptPreview>("/notices/ai-prompt", { method: "POST", body: input, signal });
+
+/** Envia a imagem do post (PNG, JPEG ou GIF, até 3 MB). Devolve o nome a salvar na celebração. */
+export const uploadImage = (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  return apiUpload<{ imageFile: string }>("/uploads/images", form);
+};
+
+/** Link da imagem (o mesmo que o Teams usa, sem login). */
+export const imageUrl = (imageFile: string) => apiUrl(`/uploads/${imageFile}`);
