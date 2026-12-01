@@ -1,13 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadPhoto } from "../../services/directory-photos";
 import { describeError } from "../../hooks/useApiResource";
-import {
-  listPeople,
-  MicrosoftSessionError,
-  searchPeople,
-  type DirectoryPeople,
-  type DirectoryUser,
-} from "../../services/directory";
+import { MicrosoftSessionError, searchPeople, type DirectoryUser } from "../../services/directory";
 import { ErrorText, Field, Muted } from "../../styles/ui";
 import { initials } from "../../utils/celebration-format";
 import * as Style from "./styled";
@@ -15,18 +9,12 @@ import * as Style from "./styled";
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DELAY_MS = 300;
 
-/** "José Ávila" → "jose avila": o filtro ignora acentos e maiúsculas. */
-const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /**
- * Lista as pessoas da organização (do Azure / Entra ID de quem está logado) para escolher.
+ * Busca uma pessoa da organização (no Azure / Entra ID de quem está logado) para escolher.
+ * Nada é carregado ao abrir: a Microsoft só é consultada quando o admin digita.
  *
- *   abre o formulário → GET /directory/people → lista em ordem alfabética
- *   digita "mar"      → filtra a lista no navegador (sem nova chamada)
+ *   digita "mar"      → espera 300 ms → GET /directory/users?search=mar → até 10 pessoas
  *   clica numa pessoa → onSelect({ id, name, email })
- *
- * Organização com mais de 999 pessoas (`truncated`): a lista mostra só o começo, e o
- * campo passa a buscar no servidor (GET /directory/users?search=).
  */
 export default function PersonPicker({
   label,
@@ -38,51 +26,34 @@ export default function PersonPicker({
   /** AAD Object ID já escolhido: a linha aparece destacada. */
   selectedId?: string;
 }) {
-  const [directory, setDirectory] = useState<DirectoryPeople | null>(null);
   const [term, setTerm] = useState("");
-  const [searched, setSearched] = useState<DirectoryUser[] | null>(null);
-  const [error, setError] = useState("");
+  /** A última resposta, com o termo a que ela responde. */
+  const [result, setResult] = useState<{ search: string; people: DirectoryUser[]; error: string } | null>(null);
 
-  // 1) Carrega a lista uma vez, quando o componente aparece.
-  useEffect(() => {
-    const controller = new AbortController();
-    listPeople(controller.signal)
-      .then(setDirectory)
-      .catch((caught: unknown) => {
-        if (controller.signal.aborted) return;
-        setError(caught instanceof MicrosoftSessionError ? caught.message : describeError(caught));
-      });
-    return () => controller.abort();
-  }, []);
-
-  // 2) Só para organizações grandes: busca no servidor o que não coube na lista.
   const search = term.trim();
-  const useServerSearch = directory?.truncated === true && search.length >= MIN_SEARCH_LENGTH;
+  const ready = search.length >= MIN_SEARCH_LENGTH;
   useEffect(() => {
-    if (!useServerSearch) return;
+    if (!ready) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       searchPeople(search, controller.signal)
-        .then(setSearched)
+        .then((people) => setResult({ search, people, error: "" }))
         .catch((caught: unknown) => {
-          if (!controller.signal.aborted) setError(describeError(caught));
+          if (controller.signal.aborted) return;
+          const error = caught instanceof MicrosoftSessionError ? caught.message : describeError(caught);
+          setResult({ search, people: [], error });
         });
     }, SEARCH_DELAY_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [search, useServerSearch]);
+  }, [search, ready]);
 
-  // 3) O que aparece: o resultado do servidor, ou a lista filtrada pelo texto digitado.
-  const shown = useMemo(() => {
-    if (useServerSearch) return searched ?? [];
-    if (!directory) return [];
-    const wanted = normalize(search);
-    return wanted
-      ? directory.people.filter((person) => normalize(`${person.name} ${person.email}`).includes(wanted))
-      : directory.people;
-  }, [directory, search, searched, useServerSearch]);
+  // Resposta de um termo antigo não vale: enquanto a nova não chega, mostra "Buscando…".
+  const current = ready && result?.search === search ? result : null;
+  const found = current && !current.error ? current.people : null;
+  const error = current?.error ?? "";
 
   return (
     <Style.Container>
@@ -91,27 +62,25 @@ export default function PersonPicker({
         <input
           type="search"
           autoComplete="off"
-          placeholder="Filtrar por nome ou e-mail"
+          placeholder="Digite o nome ou e-mail (mínimo 2 letras)"
           value={term}
           onChange={(event) => setTerm(event.target.value)}
-          disabled={!directory}
         />
       </Field>
 
       {error && <ErrorText role="alert">{error}</ErrorText>}
-      {!directory && !error && <Muted>Carregando pessoas da organização…</Muted>}
+      {ready && !found && !error && <Muted>Buscando na Microsoft…</Muted>}
 
-      {directory && (
+      {found && (
         <>
           <Style.Count>
-            {shown.length === 0
+            {found.length === 0
               ? "Ninguém encontrado."
-              : `${shown.length} ${shown.length === 1 ? "pessoa" : "pessoas"}`}
-            {directory.truncated && !useServerSearch && " · organização grande: digite para buscar as demais"}
+              : `${found.length} ${found.length === 1 ? "pessoa" : "pessoas"}`}
           </Style.Count>
-          {shown.length > 0 && (
+          {found.length > 0 && (
             <Style.Results role="listbox" aria-label={label}>
-              {shown.map((person) => {
+              {found.map((person) => {
                 const selected = person.id === selectedId;
                 return (
                   <li key={person.id}>

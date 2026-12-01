@@ -308,3 +308,35 @@ export const SyncStatus = styled.span<{ $status: SyncRowStatus }>`
       color: ${theme.colors.textMuted};
     `}
 `;
+
+/** Lista de backups: data · motivo · quantas pessoas · Restaurar. */
+export const BackupList = styled.ul`
+  width: 100%;
+  max-height: 360px;
+  overflow-y: auto;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: 10px;
+
+  li {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 8px 12px;
+    font-size: 0.88rem;
+  }
+
+  li + li {
+    border-top: 1px solid ${({ theme }) => theme.colors.border};
+  }
+
+  @media (max-width: 640px) {
+    li {
+      grid-template-columns: 1fr;
+      justify-items: start;
+    }
+  }
+`;

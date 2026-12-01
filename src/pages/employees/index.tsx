@@ -18,6 +18,7 @@ import { DateCell, TextCell } from "./cells";
 import FieldsBar from "./fields-bar";
 import * as Style from "./styled";
 import SyncPanel from "./sync-panel";
+import BackupsPanel from "./backups-panel";
 
 /**
  * Funcionários: a base das celebrações. Cada linha é uma pessoa; as datas dela (nascimento,
@@ -41,6 +42,7 @@ function EmployeesView({ initial, onReload }: { initial: EmployeeTable; onReload
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [showSync, setShowSync] = useState(false);
+  const [showBackups, setShowBackups] = useState(false);
   const [error, setError] = useState("");
   /** Muda quando um salvamento falha: recria as células e elas voltam ao valor salvo. */
   const [version, setVersion] = useState(0);
@@ -100,6 +102,9 @@ function EmployeesView({ initial, onReload }: { initial: EmployeeTable; onReload
           <Button type="button" $variant="ghost" onClick={() => setShowSync((value) => !value)}>
             Sincronizar com a Microsoft
           </Button>
+          <Button type="button" $variant="ghost" onClick={() => setShowBackups((value) => !value)}>
+            Backups
+          </Button>
           <Button as={Link} to="/funcionarios/importar" $variant="ghost">
             Importar planilha
           </Button>
@@ -111,6 +116,7 @@ function EmployeesView({ initial, onReload }: { initial: EmployeeTable; onReload
 
       <Style.Stack>
         {showSync && <SyncPanel onSynced={onReload} />}
+        {showBackups && <BackupsPanel onRestored={onReload} />}
 
         <FieldsBar fields={fields} onChange={setFields} />
 
