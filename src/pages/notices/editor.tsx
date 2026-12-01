@@ -35,6 +35,7 @@ const BLANK: NoticeInput = {
   channelId: null,
   useAi: false,
   aiInstructions: null,
+  aiPrompt: null,
   aiLength: "MEDIUM",
   aiTones: [],
   baseText: "Hoje é {Título}! 🎉",
@@ -95,6 +96,7 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
         month: Number(date[2]),
         year,
         aiInstructions: values.aiInstructions?.trim() || null,
+        aiPrompt: values.aiPrompt?.trim() || null,
       };
       const result = notice ? await updateNotice(notice.id, input) : await createNotice(input);
       onSaved(result);
@@ -204,6 +206,7 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
           name: values.title.trim() || "Título do anúncio",
           baseText: values.baseText,
           aiInstructions: values.aiInstructions,
+          aiPrompt: values.aiPrompt,
           aiLength: values.aiLength,
           aiTones: values.aiTones,
           values: example.values,
@@ -248,6 +251,7 @@ function withoutId(notice: Notice): NoticeInput {
     channelId: notice.channelId,
     useAi: notice.useAi,
     aiInstructions: notice.aiInstructions,
+    aiPrompt: notice.aiPrompt,
     aiLength: notice.aiLength,
     aiTones: notice.aiTones,
     baseText: notice.baseText,

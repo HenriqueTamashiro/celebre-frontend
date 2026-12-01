@@ -36,6 +36,7 @@ const BLANK: CelebrationTemplateInput = {
   time: "09:00",
   useAi: true,
   aiInstructions: null,
+  aiPrompt: null,
   aiLength: "MEDIUM",
   aiTones: [],
   baseText: "✨ Hoje celebramos {Nome}!",
@@ -99,6 +100,7 @@ export default function TemplateEditor({
         name: collapseSpaces(values.name),
         milestones,
         aiInstructions: values.aiInstructions?.trim() || null,
+        aiPrompt: values.aiPrompt?.trim() || null,
       };
       setMilestonesText(milestones.join(", "));
       const result = template ? await updateTemplate(template.id, input) : await createTemplate(input);
@@ -244,6 +246,7 @@ export default function TemplateEditor({
           preset: template?.preset ?? null,
           baseText: values.baseText,
           aiInstructions: values.aiInstructions,
+          aiPrompt: values.aiPrompt,
           aiLength: values.aiLength,
           aiTones: values.aiTones,
           values: example?.values ?? {},
@@ -290,6 +293,7 @@ function withoutIds(template: CelebrationTemplate): CelebrationTemplateInput {
     time: template.time,
     useAi: template.useAi,
     aiInstructions: template.aiInstructions,
+    aiPrompt: template.aiPrompt,
     aiLength: template.aiLength,
     aiTones: template.aiTones,
     baseText: template.baseText,

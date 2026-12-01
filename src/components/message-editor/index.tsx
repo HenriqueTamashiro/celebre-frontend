@@ -12,6 +12,8 @@ const MAX_TONES = 10;
 export interface MessageValues {
   useAi: boolean;
   aiInstructions: string | null;
+  /** Pedido à IA editado à mão. null: o pedido automático. */
+  aiPrompt: string | null;
   aiLength: GreetingLength;
   /** Vazio: os tons padrão. */
   aiTones: string[];
@@ -37,8 +39,16 @@ interface Props {
 }
 
 const PROMPT_DELAY_MS = 400;
+const MAX_PROMPT_LENGTH = 2000;
+/** Variáveis do pedido editável; o backend troca cada uma na hora de publicar. */
+const PROMPT_VARIABLES = [
+  { name: "Ocasião", hint: "O que está sendo celebrado (ex.: aniversário de uma pessoa do time)" },
+  { name: "Orientações", hint: "O campo Orientações para a IA" },
+  { name: "Texto-base", hint: "O texto-base, com o nome trocado por {pessoa}" },
+  { name: "Tom", hint: "Um dos tons, sorteado a cada publicação" },
+];
 
-type Target = "baseText" | "aiInstructions";
+type Target = "baseText" | "aiInstructions" | "aiPrompt";
 
 /**
  * Bloco "Mensagem" das celebrações e dos anúncios:
@@ -60,6 +70,7 @@ export default function MessageEditor({
 }: Props) {
   const baseTextRef = useRef<HTMLTextAreaElement>(null);
   const instructionsRef = useRef<HTMLTextAreaElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const lastFocused = useRef<Target>("baseText");
   const [newTone, setNewTone] = useState("");
   const [previewing, setPreviewing] = useState(false);
@@ -96,14 +107,16 @@ export default function MessageEditor({
   }, [requestKey, values.useAi, loadPrompt]);
 
   const aiActive = ai.enabled && ai.key.source !== "none";
+  const editingPrompt = values.aiPrompt !== null;
   const tones = values.aiTones.length > 0 ? values.aiTones : ai.defaultTones;
   const usingDefaultTones = values.aiTones.length === 0;
   const selectedLength = ai.lengths.find((length) => length.id === values.aiLength);
 
-  function insert(placeholder: string) {
-    const target = lastFocused.current;
-    const element = target === "baseText" ? baseTextRef.current : instructionsRef.current;
-    const current = (target === "baseText" ? values.baseText : values.aiInstructions) ?? "";
+  /** `into`: onde inserir (padrão: o último campo com o cursor). As variáveis do pedido vão sempre no pedido. */
+  function insert(placeholder: string, into: Target = lastFocused.current) {
+    const target = into;
+    const element = { baseText: baseTextRef, aiInstructions: instructionsRef, aiPrompt: promptRef }[target].current;
+    const current = values[target] ?? "";
     const token = `{${placeholder}}`;
     const start = element?.selectionStart ?? current.length;
     const end = element?.selectionEnd ?? current.length;
@@ -279,10 +292,62 @@ export default function MessageEditor({
               Atualiza enquanto você edita. O nome nunca vai para a IA: {"{pessoa}"} vira a @menção na hora de
               publicar, e {"{primeiro_nome}"} vira o primeiro nome.
             </Muted>
+            {editingPrompt ? (
+              <Field style={{ marginTop: 10 }}>
+                Pedido à IA (editado)
+                <textarea
+                  ref={promptRef}
+                  rows={6}
+                  maxLength={MAX_PROMPT_LENGTH}
+                  value={values.aiPrompt ?? ""}
+                  onFocus={() => (lastFocused.current = "aiPrompt")}
+                  onChange={(event) => onChange({ aiPrompt: event.target.value })}
+                />
+                <ChipList aria-label="Variáveis do pedido" style={{ marginTop: 6 }}>
+                  {PROMPT_VARIABLES.map((variable) => (
+                    <Chip
+                      key={variable.name}
+                      type="button"
+                      title={variable.hint}
+                      onClick={() => insert(variable.name, "aiPrompt")}
+                    >
+                      {`{${variable.name}}`}
+                    </Chip>
+                  ))}
+                </ChipList>
+                <small>
+                  {(values.aiPrompt ?? "").length}/{MAX_PROMPT_LENGTH} · Os marcadores de cima ({"{Hobby}"}, {"{Nome}"}…)
+                  também valem. Sem {"{Tom}"}, o tom vai numa linha no fim. As regras fixas e a conferência da resposta
+                  continuam valendo.{" "}
+                  <Style.LinkButton type="button" onClick={() => onChange({ aiPrompt: null })}>
+                    Voltar ao pedido automático
+                  </Style.LinkButton>
+                </small>
+              </Field>
+            ) : (
+              <Style.PreviewRow style={{ marginTop: 8 }}>
+                <Button
+                  type="button"
+                  $variant="ghost"
+                  disabled={!prompt}
+                  onClick={() => {
+                    onChange({ aiPrompt: prompt?.defaultTemplate ?? "" });
+                    requestAnimationFrame(() => promptRef.current?.focus());
+                  }}
+                >
+                  ✏️ Editar o pedido
+                </Button>
+                <Muted style={{ fontSize: "0.8rem" }}>Pedido automático, montado com os campos acima.</Muted>
+              </Style.PreviewRow>
+            )}
+
             {promptError ? (
               <Style.PromptText role="alert">{promptError}</Style.PromptText>
             ) : prompt ? (
               <>
+                {editingPrompt && (
+                  <Style.ExampleLabel style={{ marginTop: 10 }}>Como fica, com o exemplo</Style.ExampleLabel>
+                )}
                 <Style.PromptText aria-label="Pedido enviado à IA">{prompt.prompt}</Style.PromptText>
                 <details>
                   <summary>Regras fixas do Celebre (valem para toda mensagem)</summary>

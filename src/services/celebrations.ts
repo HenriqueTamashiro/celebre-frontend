@@ -26,6 +26,8 @@ export interface CelebrationTemplate {
   time: string;
   useAi: boolean;
   aiInstructions: string | null;
+  /** Pedido à IA editado no painel. null: o pedido automático. */
+  aiPrompt: string | null;
   /** Tamanho da mensagem da IA. */
   aiLength: GreetingLength;
   /** Tons sorteados a cada mensagem. Vazio: os tons padrão. */
@@ -63,6 +65,8 @@ export interface Notice {
   channelId: string | null;
   useAi: boolean;
   aiInstructions: string | null;
+  /** Pedido à IA editado no painel. null: o pedido automático. */
+  aiPrompt: string | null;
   /** Tamanho da mensagem da IA. */
   aiLength: GreetingLength;
   /** Tons sorteados a cada mensagem. Vazio: os tons padrão. */
@@ -123,6 +127,7 @@ export interface AiPreviewInput {
   preset?: string | null;
   baseText: string;
   aiInstructions: string | null;
+  aiPrompt: string | null;
   aiLength: GreetingLength;
   aiTones: string[];
   values: Record<string, string>;
@@ -139,6 +144,8 @@ export const previewNoticeAi = (input: AiPreviewInput) =>
 export interface AiPromptPreview {
   system: string;
   prompt: string;
+  /** O pedido automático como modelo ({Ocasião}, {Tom}…): o ponto de partida de quem edita. */
+  defaultTemplate: string;
 }
 
 /** Não chama a IA: só monta o texto, igual à publicação de verdade (sem custo). */
