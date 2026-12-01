@@ -41,7 +41,10 @@ export default function Admins() {
       <PageHeader>
         <div>
           <h1>Administradores</h1>
-          <Muted>Quem pode entrar no painel e gerenciar as celebrações.</Muted>
+          <Muted>
+            Quem pode entrar no painel desta empresa e usar os comandos de admin do bot no Teams (configurar canal,
+            anunciar hoje). Os demais funcionários só recebem as mensagens.
+          </Muted>
         </div>
       </PageHeader>
 
