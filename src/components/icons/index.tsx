@@ -82,3 +82,17 @@ export const BuildingIcon = () => (
     <path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1M10 21v-3h4v3" />
   </svg>
 );
+
+/** Três linhas: abre o menu no celular. */
+export const MenuIcon = () => (
+  <svg {...base} width={22} height={22}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+/** X: fecha o menu no celular. */
+export const CloseIcon = () => (
+  <svg {...base} width={22} height={22}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);

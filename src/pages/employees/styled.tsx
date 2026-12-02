@@ -137,6 +137,25 @@ export const Table = styled.table`
     min-width: 200px;
   }
 
+  /* A coluna Nome fica parada ao rolar a tabela para o lado (no celular, ela não cabe inteira). */
+  th:first-child,
+  td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+
+  td:first-child {
+    background: ${({ theme }) => theme.colors.surface};
+  }
+
+  @media (max-width: 640px) {
+    td:first-child {
+      min-width: 160px;
+      max-width: 180px;
+    }
+  }
+
   tbody tr:last-child td {
     border-bottom: 0;
   }

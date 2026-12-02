@@ -9,6 +9,8 @@ export const Shell = styled.div`
 
   ${MOBILE} {
     grid-template-columns: 1fr;
+    /* Sem isto, as duas linhas dividem a altura da tela e a faixa roxa estica nas páginas curtas. */
+    grid-template-rows: auto 1fr;
   }
 `;
 
@@ -23,23 +25,72 @@ export const Sidebar = styled.aside`
   top: 0;
   height: 100svh;
 
+  ${MOBILE} {
+    top: 0;
+    z-index: 20;
+    height: auto;
+    max-height: 100svh;
+    overflow-y: auto;
+    padding: 8px 16px;
+    gap: 8px;
+  }
+`;
+
+/** Logo (no computador); logo · nome da página · ☰ (no celular). */
+export const SidebarTop = styled.div`
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+
   > a {
-    align-self: center;
     text-decoration: none;
   }
 
   ${MOBILE} {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    padding: 12px 16px;
-    gap: 16px;
-    overflow-x: auto;
+    justify-content: flex-start;
+
+    /* Logo menor: a faixa do topo fica com ~56px de altura. */
+    > a > div {
+      transform: scale(0.72);
+      transform-origin: left center;
+      margin-right: -16px;
+    }
   }
 `;
 
-export const Nav = styled.nav`
+export const MobileTitle = styled.span`
+  display: none;
+
+  ${MOBILE} {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+`;
+
+export const MenuButton = styled.button`
+  display: none;
+
+  ${MOBILE} {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: ${({ theme }) => theme.colors.sidebarActive};
+    color: ${({ theme }) => theme.colors.textOnDark};
+    cursor: pointer;
+  }
+`;
+
+export const Nav = styled.nav<{ $open: boolean }>`
   display: grid;
   gap: 4px;
   flex: 1;
@@ -67,12 +118,14 @@ export const Nav = styled.nav`
     font-weight: 600;
   }
 
+  /* No celular, o menu é uma lista que só aparece com o ☰ aberto; links com 44px de altura (toque). */
   ${MOBILE} {
-    display: flex;
-    flex: 1;
+    display: ${({ $open }) => ($open ? "grid" : "none")};
+    padding-bottom: 8px;
 
     a {
-      white-space: nowrap;
+      min-height: 44px;
+      font-size: 0.95rem;
     }
   }
 `;
@@ -86,7 +139,7 @@ export const NavLabel = styled.span`
   padding: 0 12px 6px;
 
   ${MOBILE} {
-    display: none;
+    padding-top: 8px;
   }
 `;
 

@@ -1,9 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import LoadState from "../../components/load-state";
 import { useApiResource } from "../../hooks/useApiResource";
 import { getAiSettings, type AiSettings } from "../../services/ai-settings";
-import { listTemplates, type CelebrationTemplate } from "../../services/celebrations";
-import { listChannels, type AnnouncementChannel } from "../../services/channels";
+import {
+  listTemplates,
+  type CelebrationTemplate,
+} from "../../services/celebrations";
+import {
+  listChannels,
+  type AnnouncementChannel,
+} from "../../services/channels";
 import { getEmployeeTable, type EmployeeTable } from "../../services/employees";
 import { Button, StatusBadge } from "../../styles/ui";
 import TemplateEditor from "./editor";
@@ -45,18 +51,35 @@ const NEW = "new";
 
 function CelebrationsView({ initial }: { initial: PageData }) {
   const [templates, setTemplates] = useState(initial.templates);
-  const [selectedId, setSelectedId] = useState<string>(initial.templates[0]?.id ?? NEW);
+  const [selectedId, setSelectedId] = useState<string>(
+    initial.templates[0]?.id ?? NEW,
+  );
   const [dirty, setDirty] = useState(false);
 
   const presets = templates.filter((template) => template.preset);
   const custom = templates.filter((template) => !template.preset);
-  const selected = templates.find((template) => template.id === selectedId) ?? null;
+  const selected =
+    templates.find((template) => template.id === selectedId) ?? null;
 
   function select(id: string) {
     if (id === selectedId) return;
-    if (dirty && !window.confirm("Descartar as alterações que não foram salvas?")) return;
+    if (
+      dirty &&
+      !window.confirm("Descartar as alterações que não foram salvas?")
+    )
+      return;
     setDirty(false);
     setSelectedId(id);
+    showEditor();
+  }
+
+  /** No celular, a lista fica em cima e o formulário embaixo: rola até o formulário escolhido. */
+  const editorRef = useRef<HTMLDivElement>(null);
+  function showEditor() {
+    if (!window.matchMedia("(max-width: 960px)").matches) return;
+    requestAnimationFrame(() =>
+      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
   }
 
   function saved(template: CelebrationTemplate) {
@@ -86,7 +109,9 @@ function CelebrationsView({ initial }: { initial: PageData }) {
       >
         <span aria-hidden>{template.emoji}</span>
         <strong>{template.name}</strong>
-        <StatusBadge $on={template.active}>{template.active ? "Ativa" : "Pausada"}</StatusBadge>
+        <StatusBadge $on={template.active}>
+          {template.active ? "Ativa" : "Pausada"}
+        </StatusBadge>
       </Style.ListItem>
     </li>
   );
@@ -117,22 +142,26 @@ function CelebrationsView({ initial }: { initial: PageData }) {
           )}
         </Style.List>
         {custom.length === 0 && selectedId !== NEW && (
-          <Style.EmptyHint>Crie uma, como “Aniversário + hobby” ou “10 anos de casa”.</Style.EmptyHint>
+          <Style.EmptyHint>
+            Crie uma, como “Aniversário + hobby” ou “10 anos de casa”.
+          </Style.EmptyHint>
         )}
       </Style.Sidebar>
 
-      {/* key: trocar de celebração recria o formulário com os valores dela. */}
-      <TemplateEditor
-        key={selectedId}
-        template={selected}
-        fields={initial.table.fields}
-        employees={initial.table.employees}
-        channels={initial.channels}
-        ai={initial.ai}
-        onDirtyChange={setDirty}
-        onSaved={saved}
-        onDeleted={removed}
-      />
+      <Style.EditorSlot ref={editorRef}>
+        {/* key: trocar de celebração recria o formulário com os valores dela. */}
+        <TemplateEditor
+          key={selectedId}
+          template={selected}
+          fields={initial.table.fields}
+          employees={initial.table.employees}
+          channels={initial.channels}
+          ai={initial.ai}
+          onDirtyChange={setDirty}
+          onSaved={saved}
+          onDeleted={removed}
+        />
+      </Style.EditorSlot>
     </Style.Layout>
   );
 }

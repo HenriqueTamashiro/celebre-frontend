@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import LoadState from "../../components/load-state";
 import { useApiResource } from "../../hooks/useApiResource";
 import { getAiSettings, type AiSettings } from "../../services/ai-settings";
 import { listNotices, type Notice } from "../../services/celebrations";
-import { listChannels, type AnnouncementChannel } from "../../services/channels";
+import {
+  listChannels,
+  type AnnouncementChannel,
+} from "../../services/channels";
 import { Button, StatusBadge } from "../../styles/ui";
 import { toIso } from "../../utils/dates";
 import * as Style from "../celebrations/styled";
@@ -41,7 +44,9 @@ const NEW = "new";
 
 function NoticesView({ initial }: { initial: PageData }) {
   const [notices, setNotices] = useState(initial.notices);
-  const [selectedId, setSelectedId] = useState<string>(initial.notices[0]?.id ?? NEW);
+  const [selectedId, setSelectedId] = useState<string>(
+    initial.notices[0]?.id ?? NEW,
+  );
   const [dirty, setDirty] = useState(false);
   const today = toIso(new Date());
 
@@ -51,9 +56,23 @@ function NoticesView({ initial }: { initial: PageData }) {
 
   function select(id: string) {
     if (id === selectedId) return;
-    if (dirty && !window.confirm("Descartar as alterações que não foram salvas?")) return;
+    if (
+      dirty &&
+      !window.confirm("Descartar as alterações que não foram salvas?")
+    )
+      return;
     setDirty(false);
     setSelectedId(id);
+    showEditor();
+  }
+
+  /** No celular, a lista fica em cima e o formulário embaixo: rola até o formulário escolhido. */
+  const editorRef = useRef<HTMLDivElement>(null);
+  function showEditor() {
+    if (!window.matchMedia("(max-width: 960px)").matches) return;
+    requestAnimationFrame(() =>
+      editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
   }
 
   function saved(notice: Notice) {
@@ -76,7 +95,8 @@ function NoticesView({ initial }: { initial: PageData }) {
   const pad = (value: number) => String(value).padStart(2, "0");
   const item = (notice: Notice) => {
     const past =
-      notice.recurrence === "ONCE" && `${notice.year}-${pad(notice.month)}-${pad(notice.day)}` < today;
+      notice.recurrence === "ONCE" &&
+      `${notice.year}-${pad(notice.month)}-${pad(notice.day)}` < today;
     return (
       <li key={notice.id}>
         <Style.ListItem
@@ -89,7 +109,9 @@ function NoticesView({ initial }: { initial: PageData }) {
           <strong>
             {pad(notice.day)}/{pad(notice.month)} · {notice.title}
           </strong>
-          <StatusBadge $on={notice.active && !past}>{past ? "Passou" : notice.active ? "Ativo" : "Pausado"}</StatusBadge>
+          <StatusBadge $on={notice.active && !past}>
+            {past ? "Passou" : notice.active ? "Ativo" : "Pausado"}
+          </StatusBadge>
         </Style.ListItem>
       </li>
     );
@@ -107,7 +129,11 @@ function NoticesView({ initial }: { initial: PageData }) {
 
         <Style.Group>Todo ano</Style.Group>
         <Style.List>{yearly.map(item)}</Style.List>
-        {yearly.length === 0 && <Style.EmptyHint>Ex.: Dia da Consciência Negra, aniversário da empresa.</Style.EmptyHint>}
+        {yearly.length === 0 && (
+          <Style.EmptyHint>
+            Ex.: Dia da Consciência Negra, aniversário da empresa.
+          </Style.EmptyHint>
+        )}
 
         <Style.Group>Avisos de um dia só</Style.Group>
         <Style.List>
@@ -122,19 +148,23 @@ function NoticesView({ initial }: { initial: PageData }) {
           )}
         </Style.List>
         {once.length === 0 && selectedId !== NEW && (
-          <Style.EmptyHint>Ex.: confraternização de fim de ano, mudança de escritório.</Style.EmptyHint>
+          <Style.EmptyHint>
+            Ex.: confraternização de fim de ano, mudança de escritório.
+          </Style.EmptyHint>
         )}
       </Style.Sidebar>
 
-      <NoticeEditor
-        key={selectedId}
-        notice={selected}
-        channels={initial.channels}
-        ai={initial.ai}
-        onDirtyChange={setDirty}
-        onSaved={saved}
-        onDeleted={removed}
-      />
+      <Style.EditorSlot ref={editorRef}>
+        <NoticeEditor
+          key={selectedId}
+          notice={selected}
+          channels={initial.channels}
+          ai={initial.ai}
+          onDirtyChange={setDirty}
+          onSaved={saved}
+          onDeleted={removed}
+        />
+      </Style.EditorSlot>
     </Style.Layout>
   );
 }

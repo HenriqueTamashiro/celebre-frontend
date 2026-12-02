@@ -144,3 +144,12 @@ export const Actions = styled.div`
     font-size: 0.85rem;
   }
 `;
+
+/**
+ * Onde fica o formulário. min-width: 0 deixa a coluna encolher no grid; scroll-margin-top
+ * desconta a faixa fixa do topo quando o celular rola até aqui.
+ */
+export const EditorSlot = styled.div`
+  min-width: 0;
+  scroll-margin-top: 72px;
+`;
