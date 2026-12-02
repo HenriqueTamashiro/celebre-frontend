@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import ChannelSelect from "../../components/channel-select";
 import DateInput from "../../components/date-input";
 import MessageEditor from "../../components/message-editor";
+import TimeSelect from "../../components/time-select";
 import { describeError } from "../../hooks/useApiResource";
 import type { AiSettings } from "../../services/ai-settings";
 import {
@@ -189,7 +190,7 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
         </Field>
         <Field>
           Horário
-          <input type="time" required value={values.time} onChange={(event) => change({ time: event.target.value })} />
+          <TimeSelect value={values.time} onChange={(time) => change({ time })} />
         </Field>
       </FormRow>
 
