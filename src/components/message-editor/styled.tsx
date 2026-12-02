@@ -36,7 +36,7 @@ export const TextAndExample = styled.div`
   gap: 16px;
 
   @media (max-width: 720px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -69,6 +69,9 @@ export const Hint = styled.small`
 /** Tudo o que só vale com a IA ligada, um pouco recuado sob o "Escrever com IA". */
 export const AiBlock = styled.div`
   display: grid;
+  /* minmax(0, 1fr): a coluna cabe no cartão. Sem isso, ela cresce até o conteúdo mais
+     largo (tons, prompt) e passa da borda direita no celular. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin-top: 16px;
   padding: 16px;

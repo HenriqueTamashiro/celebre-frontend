@@ -83,7 +83,7 @@ export const AddField = styled.form`
   }
 
   @media (max-width: 640px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -311,7 +311,7 @@ export const SyncList = styled.ul`
 
   @media (max-width: 640px) {
     li {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 `;
@@ -354,7 +354,7 @@ export const BackupList = styled.ul`
 
   @media (max-width: 640px) {
     li {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       justify-items: start;
     }
   }

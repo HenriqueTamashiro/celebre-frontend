@@ -222,7 +222,7 @@ export const FormRow = styled.div<{ $columns?: number }>`
   }
 
   @media (max-width: 720px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 

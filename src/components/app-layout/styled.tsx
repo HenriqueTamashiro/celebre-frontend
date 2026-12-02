@@ -8,7 +8,7 @@ export const Shell = styled.div`
   grid-template-columns: 220px 1fr;
 
   ${MOBILE} {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     /* Sem isto, as duas linhas dividem a altura da tela e a faixa roxa estica nas páginas curtas. */
     grid-template-rows: auto 1fr;
   }
