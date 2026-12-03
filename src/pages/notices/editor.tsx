@@ -34,7 +34,8 @@ const BLANK: NoticeInput = {
   year: null,
   time: "09:00",
   channelId: null,
-  useAi: false,
+  // Padrão: a IA escreve. Só o texto-base é a alternativa, desligando o "Escrever com IA".
+  useAi: true,
   aiInstructions: null,
   aiPrompt: null,
   aiLength: "MEDIUM",

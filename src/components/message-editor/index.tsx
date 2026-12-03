@@ -322,10 +322,11 @@ export default function MessageEditor({
       <Toggle>
         <input type="checkbox" checked={values.useAi} onChange={(event) => onChange({ useAi: event.target.checked })} />
         <span>
-          <strong>Escrever com IA</strong>
+          <strong>Escrever com IA (padrão)</strong>
           <small>
-            A IA escreve uma mensagem nova a cada publicação, usando o texto-base como referência. Desligado (ou se a
-            IA falhar), sai exatamente o texto-base.
+            A IA escreve uma mensagem nova a cada publicação, usando o texto-base como referência. Opcional: desligue
+            para publicar exatamente o texto-base, com as variáveis ({"{Nome}"}, {"{Anos}"}…) trocadas pelos dados
+            reais. Se a IA falhar, também sai o texto-base.
           </small>
         </span>
       </Toggle>
