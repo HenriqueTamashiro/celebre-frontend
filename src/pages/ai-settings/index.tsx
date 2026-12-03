@@ -52,6 +52,8 @@ interface FormValues {
   customModel: boolean;
   /** Nova chave digitada (do provedor selecionado). Vazio: mantém a atual. */
   apiKey: string;
+  /** Só Azure: endpoint do recurso do provedor selecionado. */
+  endpoint: string;
 }
 
 const isSuggested = (provider: AiProvider | undefined, model: string) =>
@@ -60,12 +62,15 @@ const isSuggested = (provider: AiProvider | undefined, model: string) =>
 const providerById = (settings: AiSettings, id: AiProviderId) =>
   settings.providers.find((provider) => provider.id === id);
 
+const savedEndpoint = (settings: AiSettings, id: AiProviderId) => providerById(settings, id)?.key.endpoint ?? "";
+
 const toForm = (settings: AiSettings): FormValues => ({
   enabled: settings.enabled,
   provider: settings.provider,
   model: settings.model,
   customModel: !isSuggested(providerById(settings, settings.provider), settings.model),
   apiKey: "",
+  endpoint: savedEndpoint(settings, settings.provider),
 });
 
 /**
@@ -84,6 +89,11 @@ function changesBetween(saved: AiSettings, values: FormValues): AiSettingsChange
     change.model = model;
   }
   if (values.apiKey.trim()) change.apiKey = values.apiKey.trim();
+  // Azure: o endpoint vai para o provedor selecionado (o mesmo da chave).
+  const endpoint = values.endpoint.trim();
+  if (providerById(saved, values.provider)?.endpoint && endpoint && endpoint !== savedEndpoint(saved, values.provider)) {
+    change.endpoint = endpoint;
+  }
   return change;
 }
 
@@ -141,6 +151,7 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
       model,
       customModel: !isSuggested(provider, model),
       apiKey: "",
+      endpoint: savedEndpoint(saved, id),
     }));
     setNotice("");
   }
@@ -276,7 +287,7 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
           </Field>
 
           <Field>
-            Modelo
+            {selectedProvider.endpoint ? "Implantação (deployment)" : "Modelo"}
             <select
               value={values.customModel ? CUSTOM_MODEL : values.model}
               onChange={(event) => changeModel(event.target.value)}
@@ -286,14 +297,16 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
                   {model.name}
                 </option>
               ))}
-              <option value={CUSTOM_MODEL}>Outro modelo (digitar o ID)…</option>
+              <option value={CUSTOM_MODEL}>
+                {selectedProvider.endpoint ? "Outra implantação (digitar o nome)…" : "Outro modelo (digitar o ID)…"}
+              </option>
             </select>
             {selectedModel && !values.customModel && <small>{selectedModel.hint}</small>}
           </Field>
 
           {values.customModel && (
             <Field>
-              ID do modelo
+              {selectedProvider.endpoint ? "Nome da implantação" : "ID do modelo"}
               <input
                 value={values.model}
                 placeholder={selectedProvider.models[0]?.id}
@@ -325,6 +338,18 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
 
         {saved.canStoreKey ? (
           <Style.Fields>
+            {selectedProvider.endpoint && (
+              <Field>
+                Endpoint do recurso
+                <input
+                  type="url"
+                  placeholder={selectedProvider.endpoint.placeholder}
+                  value={values.endpoint}
+                  onChange={(event) => update("endpoint", event.target.value)}
+                />
+                <small>{selectedProvider.endpoint.hint}</small>
+              </Field>
+            )}
             <Field>
               {selectedProvider.key.source === "panel" ? "Trocar a chave" : "Nova chave"}
               <input
@@ -344,7 +369,8 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
         ) : (
           <Muted>
             Para salvar a chave pelo painel, o servidor precisa da variável CREDENTIALS_ENCRYPTION_KEY. Até lá, vale a{" "}
-            {selectedProvider.envVar} do .env.
+            {selectedProvider.envVar} do .env
+            {selectedProvider.endpoint && <> (com a {selectedProvider.endpoint.envVar})</>}.
           </Muted>
         )}
 
@@ -359,6 +385,7 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
                 <dd>
                   {KEY_SOURCE_LABEL[provider.key.source]}
                   {provider.key.hint && <code>{provider.key.hint}</code>}
+                  {provider.key.endpoint && <code>{provider.key.endpoint}</code>}
                   {provider.key.source === "panel" && (
                     <Button
                       type="button"

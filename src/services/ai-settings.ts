@@ -12,12 +12,21 @@ export type GreetingLength = "SHORT" | "MEDIUM" | "LONG";
 /** panel: chave salva no painel · env: variável do provedor no .env do servidor · none: sem chave */
 export type AiKeySource = "panel" | "env" | "none";
 
-export type AiProviderId = "anthropic" | "openai" | "gemini" | "deepseek" | "mistral" | "openrouter";
+export type AiProviderId = "anthropic" | "openai" | "azure" | "gemini" | "deepseek" | "mistral" | "openrouter";
 
 export interface AiKeyStatus {
   source: AiKeySource;
   hint: string | null;
   problem: string | null;
+  /** Só no Azure: endereço do recurso salvo (não é segredo). */
+  endpoint: string | null;
+}
+
+/** Provedores com endereço próprio por empresa (Azure): o painel pede o endpoint. */
+export interface AiEndpointInfo {
+  envVar: string;
+  placeholder: string;
+  hint: string;
 }
 
 /** Um provedor de IA e a situação da chave DESTA empresa nele. */
@@ -28,6 +37,8 @@ export interface AiProvider {
   envVar: string;
   keyUrl: string;
   keyPlaceholder: string;
+  /** Não nulo: o provedor precisa do endpoint do recurso junto com a chave. */
+  endpoint: AiEndpointInfo | null;
   /** Sugestões; o primeiro é o padrão. Também dá para digitar outro ID. */
   models: AiModel[];
   key: AiKeyStatus;
@@ -65,6 +76,8 @@ export interface AiSettingsChange {
   tones?: string[];
   apiKey?: string;
   removeApiKey?: boolean;
+  /** Só Azure: endereço do recurso. Vai com a apiKey ou sozinho. */
+  endpoint?: string;
   /** De qual provedor são apiKey/removeApiKey. Sem ele: o `provider` enviado ou o em uso. */
   keyProvider?: AiProviderId;
 }
