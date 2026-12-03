@@ -43,6 +43,7 @@ const BLANK: NoticeInput = {
   baseText: "Hoje é {Título}! 🎉",
   mentions: [],
   imageFile: null,
+  aiText: null,
 };
 
 interface Props {
@@ -101,6 +102,7 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
         year,
         aiInstructions: values.aiInstructions?.trim() || null,
         aiPrompt: values.aiPrompt?.trim() || null,
+        aiText: values.aiText?.trim() || null,
       };
       const result = notice ? await updateNotice(notice.id, input) : await createNotice(input);
       onSaved(result);
@@ -219,6 +221,7 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
         }}
         onPreview={previewNoticeAi}
         loadPrompt={noticeAiPrompt}
+        fixedText={{ value: values.aiText, onChange: (aiText) => change({ aiText }) }}
       />
 
       {error && (
@@ -262,7 +265,16 @@ function withoutId(notice: Notice): NoticeInput {
     baseText: notice.baseText,
     mentions: notice.mentions,
     imageFile: notice.imageFile,
+    aiText: notice.aiText === null ? null : markersToNames(notice.aiText, notice.mentions),
   };
+}
+
+/** "{marcado1}" → "@Diego Manarelli": como a mensagem fixada aparece (o backend faz a volta). */
+function markersToNames(text: string, mentions: Notice["mentions"]): string {
+  return text.replace(/\{marcado(\d{1,2})\}/g, (whole, n: string) => {
+    const mention = mentions[Number(n) - 1];
+    return mention ? `@${mention.name}` : whole;
+  });
 }
 
 /** O texto com os marcadores preenchidos para a próxima vez que o anúncio sair. */

@@ -54,6 +54,12 @@ interface Props {
   onPreview: (input: AiPreviewInput) => Promise<AiTestResult>;
   /** Monta o que a IA receberia, sem chamá-la (grátis). */
   loadPrompt: (input: AiPreviewInput, signal: AbortSignal) => Promise<AiPromptPreview>;
+  /**
+   * Só anúncios: a mensagem da IA fica FIXADA (é a que será publicada). A IA só escreve
+   * quando alguém clica em "Gerar"; nada é gerado sozinho. Sem esta prop (celebrações),
+   * o exemplo com IA se refaz sozinho a cada alteração.
+   */
+  fixedText?: { value: string | null; onChange: (text: string | null) => void };
 }
 
 const PROMPT_DELAY_MS = 400;
@@ -91,7 +97,11 @@ export default function MessageEditor({
   aiRequest,
   onPreview,
   loadPrompt,
+  fixedText,
 }: Props) {
+  const fixedMode = fixedText !== undefined;
+  const onFixedChange = fixedText?.onChange;
+  const [editingFixed, setEditingFixed] = useState(false);
   const baseTextRef = useRef<HTMLTextAreaElement>(null);
   const instructionsRef = useRef<HTMLTextAreaElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -124,25 +134,32 @@ export default function MessageEditor({
       setPreviewing(true);
       try {
         const result = await onPreview(input);
-        if (run === previewRun.current) setPreview(result);
+        if (run === previewRun.current) {
+          setPreview(result);
+          // Anúncio: o texto gerado vira a mensagem fixada (vai junto ao salvar).
+          if (result.ok) onFixedChange?.(result.text);
+        }
       } catch (caught) {
         if (run === previewRun.current) setPreview({ ok: false, error: describeError(caught) });
       } finally {
         if (run === previewRun.current) setPreviewing(false);
       }
     },
-    [onPreview],
+    [onPreview, onFixedChange],
   );
 
-  /** "Exemplo com IA" sempre atualizado: ao abrir e depois de cada alteração (com espera). */
+  /**
+   * "Exemplo com IA" sempre atualizado: ao abrir e depois de cada alteração (com espera).
+   * Anúncios (fixedMode) não: lá a mensagem só muda quando alguém pede.
+   */
   useEffect(() => {
-    if (!values.useAi || !aiActive) return;
+    if (!values.useAi || !aiActive || fixedMode) return;
     const timer = setTimeout(
       () => void requestPreview(JSON.parse(requestKey) as AiPreviewInput),
       AI_PREVIEW_DELAY_MS,
     );
     return () => clearTimeout(timer);
-  }, [requestKey, values.useAi, aiActive, requestPreview]);
+  }, [requestKey, values.useAi, aiActive, fixedMode, requestPreview]);
 
   /**
    * "O que a IA recebe": remonta 400 ms depois da última tecla. O backend monta com as
@@ -247,13 +264,86 @@ export default function MessageEditor({
         <span>
           <strong>Escrever com IA (padrão)</strong>
           <small>
-            A IA escreve uma mensagem nova a cada publicação. Opcional: desligue para publicar exatamente o texto-base,
-            com as variáveis ({"{Nome}"}, {"{Anos}"}…) trocadas pelos dados reais.
+            {fixedMode
+              ? "A IA escreve a mensagem quando você pedir, e ela fica fixada: é exatamente o que será publicado."
+              : "A IA escreve uma mensagem nova a cada publicação."}{" "}
+            Opcional: desligue para publicar exatamente o texto-base, com as variáveis ({"{Nome}"}, {"{Anos}"}…)
+            trocadas pelos dados reais.
           </small>
         </span>
       </Toggle>
 
-      {values.useAi && (
+      {values.useAi && fixedText && (
+        <Style.AiExample>
+          <Style.ExampleLabel>Mensagem com IA (fixada)</Style.ExampleLabel>
+          {preview && !preview.ok && (
+            <Style.PreviewResult $ok={false} role="status">
+              <strong>Não foi possível gerar a mensagem</strong>
+              <p>{preview.error}</p>
+            </Style.PreviewResult>
+          )}
+          {editingFixed && fixedText.value !== null ? (
+            <Field>
+              Texto que será publicado
+              <textarea
+                rows={6}
+                maxLength={2000}
+                value={fixedText.value}
+                onChange={(event) => fixedText.onChange(event.target.value)}
+                autoFocus
+              />
+            </Field>
+          ) : (
+            <Style.Example aria-busy={previewing} role="status">
+              {previewing
+                ? "Gerando a mensagem com a IA…"
+                : (fixedText.value ?? "Nenhuma mensagem gerada ainda. Sem ela, a IA escreve uma na hora de publicar.")}
+              {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
+            </Style.Example>
+          )}
+          {!aiActive && (
+            <Style.Warning role="note">
+              A IA está {ai.enabled ? "sem API key" : "desligada"} na aba{" "}
+              <Link to="/ia">Inteligência artificial</Link>: não dá para gerar agora.
+            </Style.Warning>
+          )}
+          <Style.PreviewRow>
+            <Button
+              type="button"
+              $variant="ghost"
+              disabled={previewing || !aiActive}
+              onClick={() => {
+                setEditingFixed(false);
+                void requestPreview(aiRequest);
+              }}
+            >
+              {previewing ? "Gerando…" : fixedText.value ? "↻ Gerar outro" : "✨ Gerar mensagem com IA"}
+            </Button>
+            {fixedText.value !== null && (
+              <Button type="button" $variant="ghost" onClick={() => setEditingFixed((open) => !open)}>
+                {editingFixed ? "Pronto" : "✏️ Editar texto"}
+              </Button>
+            )}
+            {fixedText.value !== null && (
+              <Button
+                type="button"
+                $variant="ghost"
+                onClick={() => {
+                  setEditingFixed(false);
+                  fixedText.onChange(null);
+                }}
+              >
+                Limpar
+              </Button>
+            )}
+            <Muted style={{ fontSize: "0.8rem" }}>
+              Só muda quando você gerar outra ou editar. Salve o anúncio para guardar.
+            </Muted>
+          </Style.PreviewRow>
+        </Style.AiExample>
+      )}
+
+      {values.useAi && !fixedText && (
         <Style.AiExample>
           <Style.ExampleLabel>Exemplo com IA</Style.ExampleLabel>
           {!aiActive ? (

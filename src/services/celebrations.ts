@@ -86,6 +86,11 @@ export interface Notice {
   mentions: Mention[];
   /** Imagem do post ("<organização>/<arquivo>.png"). null: sem imagem. */
   imageFile: string | null;
+  /**
+   * Mensagem da IA fixada no anúncio: sai exatamente assim. O backend guarda com
+   * "{marcado1}" no lugar de "@Diego Manarelli". null: a IA escreve na hora de publicar.
+   */
+  aiText: string | null;
 }
 
 export type NoticeInput = Omit<Notice, "id">;
@@ -125,8 +130,13 @@ export interface AgendaItem {
    * null: sai a mensagem automática (IA ou texto-base).
    */
   customMessage: string | null;
-  /** "custom": sai a mensagem editada para este dia; "ai": a IA escreve; "text": o texto-base. */
-  writtenBy: "custom" | "ai" | "text";
+  /** Só anúncios: a mensagem da IA fixada no anúncio, com os nomes. */
+  fixedMessage: string | null;
+  /**
+   * "custom": a mensagem editada para este dia; "fixed": a da IA fixada no anúncio;
+   * "ai": a IA escreve na hora; "text": o texto-base.
+   */
+  writtenBy: "custom" | "fixed" | "ai" | "text";
   /** Quando saiu no Teams (ISO). null: ainda não publicada. */
   postedAt: string | null;
 }

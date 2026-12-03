@@ -132,10 +132,12 @@ function NextPost({ item }: { item?: AgendaItem }) {
             {item.emoji} {item.title}
             {item.personName ? ` · ${item.personName}` : ""}
           </strong>
-          <p>“{item.customMessage ?? item.message}”</p>
+          <p>“{item.customMessage ?? item.fixedMessage ?? item.message}”</p>
           <small>
             {item.writtenBy === "custom"
               ? "✏️ Mensagem editada só para este dia: sai exatamente este texto."
+              : item.writtenBy === "fixed"
+              ? "✨ Mensagem da IA fixada no anúncio: sai exatamente este texto."
               : item.writtenBy === "ai"
               ? "✨ A IA escreve a mensagem na hora. Acima, o texto-base, usado se a IA falhar."
               : "Sai exatamente este texto."}

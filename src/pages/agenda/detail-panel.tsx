@@ -77,7 +77,7 @@ export default function DetailPanel({
   }
 
   const aiText = aiExample?.ok ? aiExample.text : null;
-  const shownMessage = item.customMessage ?? aiText ?? item.message;
+  const shownMessage = item.customMessage ?? item.fixedMessage ?? aiText ?? item.message;
 
   /** Começa a edição pelo que está no balão (o exemplo da IA, se houver). */
   function startEditing() {
@@ -182,7 +182,9 @@ export default function DetailPanel({
               ? `✓ Publicado às ${timeOf(item.postedAt)}.`
               : item.writtenBy === "custom"
                 ? "✏️ Mensagem editada só para este dia: sai exatamente este texto, sem a IA."
-                : !wantsAiExample
+                : item.writtenBy === "fixed"
+                  ? "✨ Mensagem da IA fixada no anúncio: sai exatamente este texto. Para trocar, gere outra no anúncio (ou edite só este dia)."
+                  : !wantsAiExample
                   ? "Sai exatamente este texto."
                   : aiText
                     ? "✨ Exemplo com IA: na hora de publicar, a IA escreve outra mensagem no mesmo estilo. Para fixar este texto, use \"Editar esta mensagem\" e salve."
@@ -223,7 +225,7 @@ export default function DetailPanel({
             <Button type="button" $variant="ghost" onClick={() => void copy("message", shownMessage)}>
               {copied === "message" ? "Copiado!" : "Copiar mensagem"}
             </Button>
-            {item.aiPrompt && item.writtenBy !== "custom" && (
+            {item.aiPrompt && item.writtenBy !== "custom" && item.writtenBy !== "fixed" && (
               <Button type="button" $variant="ghost" onClick={() => void copy("prompt", item.aiPrompt!)}>
                 {copied === "prompt" ? "Copiado!" : "Copiar prompt da IA"}
               </Button>
@@ -232,7 +234,7 @@ export default function DetailPanel({
         </>
       )}
 
-      {item.aiPrompt && item.writtenBy !== "custom" && (
+      {item.aiPrompt && item.writtenBy !== "custom" && item.writtenBy !== "fixed" && (
         <details>
           <Style.PromptTitle as="summary">Prompt enviado à IA</Style.PromptTitle>
           <Style.Prompt>{item.aiPrompt}</Style.Prompt>
