@@ -120,7 +120,13 @@ export interface AgendaItem {
   message: string;
   /** O que a IA recebe. null: publica o texto-base. */
   aiPrompt: string | null;
-  writtenBy: "ai" | "text";
+  /**
+   * Mensagem editada só para este dia, com os nomes (ex.: "Parabéns, @Victor Almeida!").
+   * null: sai a mensagem automática (IA ou texto-base).
+   */
+  customMessage: string | null;
+  /** "custom": sai a mensagem editada para este dia; "ai": a IA escreve; "text": o texto-base. */
+  writtenBy: "custom" | "ai" | "text";
   /** Quando saiu no Teams (ISO). null: ainda não publicada. */
   postedAt: string | null;
 }
@@ -190,3 +196,20 @@ export const previewAgendaAi = (item: Pick<AgendaItem, "date" | "key">, signal?:
     body: { date: item.date, key: item.key },
     signal,
   });
+
+/**
+ * Mensagem própria de UM item, só naquele dia (não muda a celebração). Sai exatamente
+ * assim, sem a IA. Devolve o item atualizado.
+ */
+export const saveAgendaMessage = (item: Pick<AgendaItem, "date" | "key">, text: string) =>
+  apiFetch<AgendaItem>("/agenda/message", {
+    method: "PUT",
+    body: { date: item.date, key: item.key, text },
+  });
+
+/** Volta à mensagem automática (IA ou texto-base). Devolve o item atualizado. */
+export const removeAgendaMessage = (item: Pick<AgendaItem, "date" | "key">) =>
+  apiFetch<AgendaItem>(
+    `/agenda/message?${new URLSearchParams({ date: item.date, key: item.key }).toString()}`,
+    { method: "DELETE" },
+  );

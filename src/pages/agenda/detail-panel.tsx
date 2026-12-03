@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AiTestResult } from "../../services/ai-settings";
-import { previewAgendaAi, type AgendaItem } from "../../services/celebrations";
-import { Button, Muted, Tag } from "../../styles/ui";
+import {
+  previewAgendaAi,
+  removeAgendaMessage,
+  saveAgendaMessage,
+  type AgendaItem,
+} from "../../services/celebrations";
+import { Button, ErrorText, Field, Muted, Tag } from "../../styles/ui";
 import { timeOf } from "../../utils/celebration-format";
-import { longDate, yearsLabel } from "../../utils/dates";
+import { longDate, toIso, yearsLabel } from "../../utils/dates";
 import * as Style from "./styled";
+
+/** Mesmo limite do backend (MAX_CUSTOM_TEXT_LENGTH). */
+const MAX_MESSAGE_LENGTH = 2000;
 
 /**
  * Conteúdo da janela de detalhes: o que sai no Teams naquele dia, em qual canal, e o
@@ -13,17 +21,34 @@ import * as Style from "./styled";
  * (O título — emoji + nome — fica na barra da janela.)
  *
  * Item escrito pela IA e ainda não publicado: o balão mostra um exemplo gerado pela IA
- * (chamada paga) e o texto-base fica recolhido, como reserva. A janela é montada com
- * key={item.key}, então trocar de item recomeça o exemplo do zero.
+ * (chamada paga) e o texto-base fica recolhido, como reserva.
+ *
+ * "Editar esta mensagem": texto próprio deste item SÓ neste dia (ex.: o aniversário do
+ * Victor em 08/12), sem mexer na celebração. Sai exatamente assim, sem a IA.
+ *
+ * A janela é montada com key="<item>|<dia>": trocar de item recomeça tudo do zero.
  */
-export default function DetailPanel({ item }: { item: AgendaItem }) {
+export default function DetailPanel({
+  item,
+  onChange,
+}: {
+  item: AgendaItem;
+  /** Recebe o item atualizado depois de salvar ou remover a mensagem do dia. */
+  onChange: (item: AgendaItem) => void;
+}) {
   const [copied, setCopied] = useState<"message" | "prompt" | null>(null);
   const wantsAiExample = item.writtenBy === "ai" && !item.postedAt;
+  // Só o que ainda vai sair pode ser editado (o backend confere de novo).
+  const editable = !item.postedAt && item.date >= toIso(new Date());
   const [aiExample, setAiExample] = useState<AiTestResult | null>(null);
   // Começa "carregando" quando o exemplo vai ser pedido logo ao abrir a janela.
   const [loading, setLoading] = useState(wantsAiExample);
   // Cada clique em "Gerar outro" soma 1 e dispara um pedido novo.
   const [round, setRound] = useState(0);
+  /** Texto sendo editado. null: fora do modo de edição. */
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Depende de date + key (não do objeto item): recarregar a Agenda não gera outra chamada paga.
   const { date, key } = item;
@@ -52,7 +77,26 @@ export default function DetailPanel({ item }: { item: AgendaItem }) {
   }
 
   const aiText = aiExample?.ok ? aiExample.text : null;
-  const shownMessage = aiText ?? item.message;
+  const shownMessage = item.customMessage ?? aiText ?? item.message;
+
+  /** Começa a edição pelo que está no balão (o exemplo da IA, se houver). */
+  function startEditing() {
+    setSaveError(null);
+    setDraft(shownMessage);
+  }
+
+  async function save(change: () => Promise<AgendaItem>) {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      onChange(await change());
+      setDraft(null);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Não foi possível salvar.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function copy(what: "message" | "prompt", text: string) {
     try {
@@ -89,57 +133,106 @@ export default function DetailPanel({ item }: { item: AgendaItem }) {
       )}
 
       <Style.ChannelLabel>{item.channelLabel}</Style.ChannelLabel>
-      <Style.Bubble>
-        <Style.BubbleHeader>
-          <Style.BotAvatar aria-hidden>🎉</Style.BotAvatar>
-          <strong>Celebre</strong>
-          <span>{item.postedAt ? timeOf(item.postedAt) : item.time}</span>
-        </Style.BubbleHeader>
-        <p aria-busy={loading}>
-          {wantsAiExample && !aiExample ? "Gerando um exemplo com a IA…" : shownMessage}
-        </p>
-      </Style.Bubble>
-      <Style.Note>
-        {item.postedAt
-          ? `✓ Publicado às ${timeOf(item.postedAt)}.`
-          : !wantsAiExample
-            ? "Sai exatamente este texto."
-            : aiText
-              ? "✨ Exemplo com IA: na hora de publicar, a IA escreve outra mensagem no mesmo estilo."
-              : aiExample && !aiExample.ok
-                ? `⚠️ Não foi possível gerar o exemplo: ${aiExample.error} Acima, o texto-base, usado se a IA falhar.`
-                : "✨ A IA escreve uma mensagem nova na hora de publicar."}
-      </Style.Note>
 
-      {wantsAiExample && aiExample && (
-        <details>
-          <Style.PromptTitle as="summary">Texto-base (usado se a IA falhar)</Style.PromptTitle>
-          <Style.Prompt>{item.message}</Style.Prompt>
-        </details>
+      {draft !== null ? (
+        <>
+          <Field>
+            Mensagem só deste dia
+            <textarea
+              rows={6}
+              value={draft}
+              maxLength={MAX_MESSAGE_LENGTH}
+              onChange={(event) => setDraft(event.target.value)}
+              autoFocus
+            />
+            <small>
+              Sai exatamente este texto, sem a IA, só em {longDate(item.date)}. A celebração e os outros dias
+              não mudam.
+              {item.personName && ` Escreva @${item.personName} para marcar a pessoa no Teams.`}
+            </small>
+          </Field>
+          {saveError && <ErrorText role="alert">{saveError}</ErrorText>}
+          <Style.PanelActions>
+            <Button
+              type="button"
+              disabled={saving || draft.trim() === ""}
+              onClick={() => void save(() => saveAgendaMessage(item, draft))}
+            >
+              {saving ? "Salvando…" : "Salvar para este dia"}
+            </Button>
+            <Button type="button" $variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+              Cancelar
+            </Button>
+          </Style.PanelActions>
+        </>
+      ) : (
+        <>
+          <Style.Bubble>
+            <Style.BubbleHeader>
+              <Style.BotAvatar aria-hidden>🎉</Style.BotAvatar>
+              <strong>Celebre</strong>
+              <span>{item.postedAt ? timeOf(item.postedAt) : item.time}</span>
+            </Style.BubbleHeader>
+            <p aria-busy={loading}>
+              {wantsAiExample && !aiExample ? "Gerando um exemplo com a IA…" : shownMessage}
+            </p>
+          </Style.Bubble>
+          <Style.Note>
+            {item.postedAt
+              ? `✓ Publicado às ${timeOf(item.postedAt)}.`
+              : item.writtenBy === "custom"
+                ? "✏️ Mensagem editada só para este dia: sai exatamente este texto, sem a IA."
+                : !wantsAiExample
+                  ? "Sai exatamente este texto."
+                  : aiText
+                    ? "✨ Exemplo com IA: na hora de publicar, a IA escreve outra mensagem no mesmo estilo. Para fixar este texto, use \"Editar esta mensagem\" e salve."
+                    : aiExample && !aiExample.ok
+                      ? `⚠️ Não foi possível gerar o exemplo: ${aiExample.error} Acima, o texto-base, usado se a IA falhar.`
+                      : "✨ A IA escreve uma mensagem nova na hora de publicar."}
+          </Style.Note>
+          {saveError && <ErrorText role="alert">{saveError}</ErrorText>}
+
+          {wantsAiExample && aiExample && (
+            <details>
+              <Style.PromptTitle as="summary">Texto-base (usado se a IA falhar)</Style.PromptTitle>
+              <Style.Prompt>{item.message}</Style.Prompt>
+            </details>
+          )}
+
+          <Style.PanelActions>
+            {editable && (
+              <Button type="button" disabled={saving || (wantsAiExample && loading)} onClick={startEditing}>
+                ✏️ Editar esta mensagem
+              </Button>
+            )}
+            {editable && item.writtenBy === "custom" && (
+              <Button
+                type="button"
+                $variant="ghost"
+                disabled={saving}
+                onClick={() => void save(() => removeAgendaMessage(item))}
+              >
+                {saving ? "Voltando…" : "Voltar ao automático"}
+              </Button>
+            )}
+            {wantsAiExample && (
+              <Button type="button" $variant="ghost" disabled={loading} onClick={generateAnother}>
+                {loading ? "Gerando…" : "↻ Gerar outro"}
+              </Button>
+            )}
+            <Button type="button" $variant="ghost" onClick={() => void copy("message", shownMessage)}>
+              {copied === "message" ? "Copiado!" : "Copiar mensagem"}
+            </Button>
+            {item.aiPrompt && item.writtenBy !== "custom" && (
+              <Button type="button" $variant="ghost" onClick={() => void copy("prompt", item.aiPrompt!)}>
+                {copied === "prompt" ? "Copiado!" : "Copiar prompt da IA"}
+              </Button>
+            )}
+          </Style.PanelActions>
+        </>
       )}
 
-      <Style.PanelActions>
-        {wantsAiExample && (
-          <Button
-            type="button"
-            $variant="ghost"
-            disabled={loading}
-            onClick={generateAnother}
-          >
-            {loading ? "Gerando…" : "↻ Gerar outro"}
-          </Button>
-        )}
-        <Button type="button" onClick={() => void copy("message", shownMessage)}>
-          {copied === "message" ? "Copiado!" : "Copiar mensagem"}
-        </Button>
-        {item.aiPrompt && (
-          <Button type="button" $variant="ghost" onClick={() => void copy("prompt", item.aiPrompt!)}>
-            {copied === "prompt" ? "Copiado!" : "Copiar prompt da IA"}
-          </Button>
-        )}
-      </Style.PanelActions>
-
-      {item.aiPrompt && (
+      {item.aiPrompt && item.writtenBy !== "custom" && (
         <details>
           <Style.PromptTitle as="summary">Prompt enviado à IA</Style.PromptTitle>
           <Style.Prompt>{item.aiPrompt}</Style.Prompt>

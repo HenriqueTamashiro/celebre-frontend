@@ -117,12 +117,19 @@ export default function Agenda() {
   );
 }
 
-function Calendar({ start, items, zoom }: { start: Date; items: AgendaItem[]; zoom: (typeof ZOOMS)[number] }) {
+function Calendar({ start, items: loaded, zoom }: { start: Date; items: AgendaItem[]; zoom: (typeof ZOOMS)[number] }) {
   const today = toIso(new Date());
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  // Itens que mudaram depois de carregar (ex.: mensagem editada no painel), sem recarregar tudo.
+  const [changed, setChanged] = useState<Record<string, AgendaItem>>({});
   const close = useCallback(() => setSelectedKey(null), []);
+  const replaceItem = useCallback(
+    (item: AgendaItem) => setChanged((current) => ({ ...current, [keyOf(item)]: item })),
+    [],
+  );
 
+  const items = loaded.map((item) => changed[keyOf(item)] ?? item);
   const byDay = new Map<string, AgendaItem[]>();
   for (const item of items) byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]);
   const days = Array.from({ length: DAYS }, (_, index) => toIso(addDays(start, index)));
@@ -141,6 +148,7 @@ function Calendar({ start, items, zoom }: { start: Date; items: AgendaItem[]; zo
       <span aria-hidden>{item.emoji}</span>
       <span>{item.label}</span>
       {zoom.fontSize >= 0.9 && <Style.ChipTime>{item.time}</Style.ChipTime>}
+      {item.writtenBy === "custom" && !item.postedAt && <span aria-label="mensagem editada">✏️</span>}
       {item.postedAt && <span aria-label="publicado">✓</span>}
     </Style.Chip>
   );
@@ -209,7 +217,7 @@ function Calendar({ start, items, zoom }: { start: Date; items: AgendaItem[]; zo
             </>
           }
         >
-          <DetailPanel key={selected.key} item={selected} />
+          <DetailPanel key={keyOf(selected)} item={selected} onChange={replaceItem} />
         </FloatingWindow>
       )}
     </>
