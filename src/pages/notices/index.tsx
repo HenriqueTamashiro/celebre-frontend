@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import LoadState from "../../components/load-state";
 import { useApiResource } from "../../hooks/useApiResource";
 import { getAiSettings, type AiSettings } from "../../services/ai-settings";
@@ -44,8 +45,13 @@ const NEW = "new";
 
 function NoticesView({ initial }: { initial: PageData }) {
   const [notices, setNotices] = useState(initial.notices);
-  const [selectedId, setSelectedId] = useState<string>(
-    initial.notices[0]?.id ?? NEW,
+  // /anuncios?id=<id> (ex.: "Editar" na agenda) abre aquele item; sem ?id=, o primeiro.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedId = searchParams.get("id");
+  const [selectedId, setSelectedId] = useState<string>(() =>
+    initial.notices.some((notice) => notice.id === requestedId)
+      ? requestedId!
+      : (initial.notices[0]?.id ?? NEW),
   );
   const [dirty, setDirty] = useState(false);
   const today = toIso(new Date());
@@ -74,6 +80,19 @@ function NoticesView({ initial }: { initial: PageData }) {
       editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
   }
+
+  // A URL acompanha o item aberto: recarregar a página ou copiar o link mantém a seleção.
+  useEffect(() => {
+    const id = selectedId === NEW ? null : selectedId;
+    if (searchParams.get("id") === id) return;
+    setSearchParams(id ? { id } : {}, { replace: true });
+  }, [selectedId, searchParams, setSearchParams]);
+
+  // Veio de um link com ?id= (ex.: agenda): no celular, rola direto até o formulário.
+  useEffect(() => {
+    if (requestedId) showEditor();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na abertura da tela
+  }, []);
 
   function saved(notice: Notice) {
     setNotices((list) =>

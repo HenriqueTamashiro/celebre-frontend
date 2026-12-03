@@ -24,9 +24,13 @@ export default function DetailPanel({ item }: { item: AgendaItem }) {
     }
   }
 
+  // ?id= diz qual item a tela de celebrações/anúncios deve abrir (sem ele, abre o primeiro).
   const edit = item.templateId
-    ? { to: "/celebracoes", label: "Editar celebração" }
-    : { to: "/anuncios", label: "Editar anúncio" };
+    ? { to: `/celebracoes?id=${encodeURIComponent(item.templateId)}`, label: "Editar celebração" }
+    : {
+        to: item.noticeId ? `/anuncios?id=${encodeURIComponent(item.noticeId)}` : "/anuncios",
+        label: "Editar anúncio",
+      };
 
   return (
     <Style.Detail aria-live="polite">

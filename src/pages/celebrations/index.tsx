@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import LoadState from "../../components/load-state";
 import { useApiResource } from "../../hooks/useApiResource";
 import { getAiSettings, type AiSettings } from "../../services/ai-settings";
@@ -51,8 +52,13 @@ const NEW = "new";
 
 function CelebrationsView({ initial }: { initial: PageData }) {
   const [templates, setTemplates] = useState(initial.templates);
-  const [selectedId, setSelectedId] = useState<string>(
-    initial.templates[0]?.id ?? NEW,
+  // /celebracoes?id=<id> (ex.: "Editar" na agenda) abre aquele item; sem ?id=, o primeiro.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedId = searchParams.get("id");
+  const [selectedId, setSelectedId] = useState<string>(() =>
+    initial.templates.some((template) => template.id === requestedId)
+      ? requestedId!
+      : (initial.templates[0]?.id ?? NEW),
   );
   const [dirty, setDirty] = useState(false);
 
@@ -81,6 +87,19 @@ function CelebrationsView({ initial }: { initial: PageData }) {
       editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
   }
+
+  // A URL acompanha o item aberto: recarregar a página ou copiar o link mantém a seleção.
+  useEffect(() => {
+    const id = selectedId === NEW ? null : selectedId;
+    if (searchParams.get("id") === id) return;
+    setSearchParams(id ? { id } : {}, { replace: true });
+  }, [selectedId, searchParams, setSearchParams]);
+
+  // Veio de um link com ?id= (ex.: agenda): no celular, rola direto até o formulário.
+  useEffect(() => {
+    if (requestedId) showEditor();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na abertura da tela
+  }, []);
 
   function saved(template: CelebrationTemplate) {
     setTemplates((list) =>
