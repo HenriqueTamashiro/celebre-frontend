@@ -10,19 +10,17 @@ import {
   type Mention,
 } from "../../services/celebrations";
 import { getEmployeeTable } from "../../services/employees";
-import { Button, Chip, ChipList, ErrorText, Field, FormRow, Muted, SectionTitle, Toggle } from "../../styles/ui";
-import { collapseSpaces } from "../../utils/format";
+import { Button, Chip, ChipList, ErrorText, Field, Muted, SectionTitle, Toggle } from "../../styles/ui";
 import * as Style from "./styled";
-
-const MAX_TONES = 10;
 
 export interface MessageValues {
   useAi: boolean;
   aiInstructions: string | null;
   /** Pedido à IA editado à mão. null: o pedido automático. */
   aiPrompt: string | null;
+  /** Sem campo na tela: segue o que já estava salvo (ou o padrão) e vai junto ao salvar. */
   aiLength: GreetingLength;
-  /** Vazio: os tons padrão. */
+  /** Sem campo na tela. Vazio: os tons padrão, sorteados a cada publicação. */
   aiTones: string[];
   baseText: string;
   /** Pessoas marcadas com {@Nome} no texto-base. */
@@ -48,7 +46,7 @@ interface Props {
   /** Texto-base preenchido com um exemplo real. null: sem exemplo para mostrar. */
   example: string | null;
   exampleHint?: string;
-  /** Configuração da aba de IA: se está ligada, tamanhos e tons padrão. */
+  /** Configuração da aba de IA: se está ligada e com chave. */
   ai: AiSettings;
   /** O formulário como está (sem salvar) + os valores de uma pessoa de exemplo. */
   aiRequest: AiPreviewInput;
@@ -73,7 +71,7 @@ type Target = "baseText" | "aiInstructions" | "aiPrompt";
 /**
  * Bloco "Mensagem" das celebrações e dos anúncios:
  * - texto-base com os marcadores ({Nome}, {Hobby}…) e o exemplo ao lado;
- * - estilo da IA desta celebração: tamanho, orientações e tons sorteados;
+ * - estilo da IA desta celebração: orientações e o pedido à IA;
  * - "Gerar exemplo com IA", para ver o resultado antes de salvar.
  * Clicar num marcador insere no campo onde o cursor estava (texto-base, por padrão).
  */
@@ -92,7 +90,6 @@ export default function MessageEditor({
   const instructionsRef = useRef<HTMLTextAreaElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const lastFocused = useRef<Target>("baseText");
-  const [newTone, setNewTone] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<AiTestResult | null>(null);
   const [prompt, setPrompt] = useState<AiPromptPreview | null>(null);
@@ -135,9 +132,6 @@ export default function MessageEditor({
 
   const aiActive = ai.enabled && ai.key.source !== "none";
   const editingPrompt = values.aiPrompt !== null;
-  const tones = values.aiTones.length > 0 ? values.aiTones : ai.defaultTones;
-  const usingDefaultTones = values.aiTones.length === 0;
-  const selectedLength = ai.lengths.find((length) => length.id === values.aiLength);
 
   /** `into`: onde inserir (padrão: o último campo com o cursor). As variáveis do pedido vão sempre no pedido. */
   function insert(placeholder: string, into: Target = lastFocused.current) {
@@ -153,19 +147,6 @@ export default function MessageEditor({
       element?.focus();
       element?.setSelectionRange(start + token.length, start + token.length);
     });
-  }
-
-  /** Os tons padrão viram uma lista editável assim que a pessoa mexe neles. */
-  function setTones(next: string[]) {
-    const same = next.length === ai.defaultTones.length && next.every((tone, i) => tone === ai.defaultTones[i]);
-    onChange({ aiTones: same ? [] : next });
-  }
-
-  function addTone() {
-    const tone = collapseSpaces(newTone).toLowerCase();
-    if (!tone || tones.includes(tone) || tones.length >= MAX_TONES) return;
-    setTones([...tones, tone]);
-    setNewTone("");
   }
 
   async function openPicker() {
@@ -358,72 +339,8 @@ export default function MessageEditor({
             </Style.Warning>
           )}
 
-          <FormRow $columns={2}>
-            <Field>
-              Tamanho da mensagem
-              <select
-                value={values.aiLength}
-                onChange={(event) => onChange({ aiLength: event.target.value as GreetingLength })}
-              >
-                {ai.lengths.map((length) => (
-                  <option key={length.id} value={length.id}>
-                    {length.label}
-                  </option>
-                ))}
-              </select>
-              {selectedLength && <small>{selectedLength.hint}</small>}
-            </Field>
-            <div>
-              <Style.Label>Tons sorteados a cada mensagem</Style.Label>
-              <Style.Tones aria-label="Tons">
-                {tones.map((tone) => (
-                  <li key={tone}>
-                    {tone}
-                    <button
-                      type="button"
-                      aria-label={`Remover o tom ${tone}`}
-                      disabled={tones.length === 1}
-                      onClick={() => setTones(tones.filter((item) => item !== tone))}
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </Style.Tones>
-              <Style.AddTone>
-                <input
-                  maxLength={40}
-                  placeholder="Novo tom, ex.: inspirador"
-                  value={newTone}
-                  disabled={tones.length >= MAX_TONES}
-                  onChange={(event) => setNewTone(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault(); // Enter aqui adiciona o tom, não envia o formulário
-                      addTone();
-                    }
-                  }}
-                />
-                <Button type="button" $variant="ghost" onClick={addTone} disabled={!newTone.trim()}>
-                  Adicionar
-                </Button>
-              </Style.AddTone>
-              <Muted style={{ fontSize: "0.8rem" }}>
-                {usingDefaultTones ? (
-                  "Tons padrão. "
-                ) : (
-                  <>
-                    <Style.LinkButton type="button" onClick={() => onChange({ aiTones: [] })}>
-                      Voltar aos tons padrão
-                    </Style.LinkButton>{" "}
-                  </>
-                )}
-                Até {MAX_TONES}; um é sorteado a cada publicação.
-              </Muted>
-            </div>
-          </FormRow>
 
-          <Field style={{ marginTop: 12 }}>
+          <Field>
             Orientações para a IA
             <textarea
               ref={instructionsRef}
