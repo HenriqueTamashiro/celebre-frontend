@@ -205,3 +205,14 @@ export const ExampleImage = styled.img`
   max-height: 220px;
   border-radius: 6px;
 `;
+
+/** "Exemplo com IA" no topo do bloco Mensagem (modo IA). */
+export const AiExample = styled.div`
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 16px;
+
+  [aria-busy="true"] {
+    opacity: 0.6;
+  }
+`;

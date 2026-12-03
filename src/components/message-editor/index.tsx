@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { describeError } from "../../hooks/useApiResource";
 import type { AiSettings, AiTestResult, GreetingLength } from "../../services/ai-settings";
@@ -57,6 +57,11 @@ interface Props {
 }
 
 const PROMPT_DELAY_MS = 400;
+/**
+ * O exemplo com IA se refaz sozinho 2,5 s depois da última alteração. É uma chamada paga,
+ * e o backend aceita até 10 por minuto: esperar a pessoa parar de digitar evita gastar à toa.
+ */
+const AI_PREVIEW_DELAY_MS = 2500;
 const MAX_PROMPT_LENGTH = 2000;
 /** Variáveis do pedido editável; o backend troca cada uma na hora de publicar. */
 const PROMPT_VARIABLES = [
@@ -70,9 +75,10 @@ type Target = "baseText" | "aiInstructions" | "aiPrompt";
 
 /**
  * Bloco "Mensagem" das celebrações e dos anúncios:
- * - texto-base com os marcadores ({Nome}, {Hobby}…) e o exemplo ao lado;
- * - estilo da IA desta celebração: orientações e o pedido à IA;
- * - "Gerar exemplo com IA", para ver o resultado antes de salvar.
+ * - "Escrever com IA" (padrão): mostra sempre um exemplo da IA, com a mesma pessoa de
+ *   exemplo do texto-base; o texto-base fica oculto até alguém marcar "Editar o texto-base";
+ * - IA desligada: o texto-base com os marcadores ({Nome}, {Hobby}…) e o exemplo ao lado;
+ * - estilo da IA: orientações e o pedido à IA.
  * Clicar num marcador insere no campo onde o cursor estava (texto-base, por padrão).
  */
 export default function MessageEditor({
@@ -91,6 +97,11 @@ export default function MessageEditor({
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const lastFocused = useRef<Target>("baseText");
   const [previewing, setPreviewing] = useState(false);
+  // Texto-base oculto no modo IA até alguém marcar "Editar o texto-base". Com marcações
+  // (@) já feitas, começa aberto para elas não ficarem escondidas.
+  const [showBaseText, setShowBaseText] = useState(() => !values.useAi || values.mentions.length > 0);
+  /** Número da última prévia pedida: uma resposta atrasada de um pedido antigo é ignorada. */
+  const previewRun = useRef(0);
   const [preview, setPreview] = useState<AiTestResult | null>(null);
   const [prompt, setPrompt] = useState<AiPromptPreview | null>(null);
   const [promptError, setPromptError] = useState("");
@@ -104,6 +115,34 @@ export default function MessageEditor({
 
   // O objeto aiRequest é recriado a cada render; o texto dele só muda quando o formulário muda.
   const requestKey = JSON.stringify(aiRequest);
+  const aiActive = ai.enabled && ai.key.source !== "none";
+
+  /** Pede um exemplo à IA com o que está na tela (sem salvar nem publicar). */
+  const requestPreview = useCallback(
+    async (input: AiPreviewInput) => {
+      const run = ++previewRun.current;
+      setPreviewing(true);
+      try {
+        const result = await onPreview(input);
+        if (run === previewRun.current) setPreview(result);
+      } catch (caught) {
+        if (run === previewRun.current) setPreview({ ok: false, error: describeError(caught) });
+      } finally {
+        if (run === previewRun.current) setPreviewing(false);
+      }
+    },
+    [onPreview],
+  );
+
+  /** "Exemplo com IA" sempre atualizado: ao abrir e depois de cada alteração (com espera). */
+  useEffect(() => {
+    if (!values.useAi || !aiActive) return;
+    const timer = setTimeout(
+      () => void requestPreview(JSON.parse(requestKey) as AiPreviewInput),
+      AI_PREVIEW_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [requestKey, values.useAi, aiActive, requestPreview]);
 
   /**
    * "O que a IA recebe": remonta 400 ms depois da última tecla. O backend monta com as
@@ -130,8 +169,8 @@ export default function MessageEditor({
     };
   }, [requestKey, values.useAi, loadPrompt]);
 
-  const aiActive = ai.enabled && ai.key.source !== "none";
   const editingPrompt = values.aiPrompt !== null;
+  const baseTextVisible = !values.useAi || showBaseText;
 
   /** `into`: onde inserir (padrão: o último campo com o cursor). As variáveis do pedido vão sempre no pedido. */
   function insert(placeholder: string, into: Target = lastFocused.current) {
@@ -200,94 +239,150 @@ export default function MessageEditor({
     .slice(0, PEOPLE_SHOWN);
   const mentionCount = new Set([...values.baseText.matchAll(MENTION_TOKEN)].map((match) => match[1])).size;
 
-  async function generate() {
-    setPreviewing(true);
-    setPreview(null);
-    try {
-      setPreview(await onPreview(aiRequest));
-    } catch (caught) {
-      setPreview({ ok: false, error: describeError(caught) });
-    } finally {
-      setPreviewing(false);
-    }
-  }
-
   return (
     <>
       <SectionTitle>Mensagem</SectionTitle>
-      <Style.TextAndExample>
-        <Field>
-          Texto-base
-          <textarea
-            ref={baseTextRef}
-            rows={4}
-            maxLength={1000}
-            value={values.baseText}
-            onFocus={() => (lastFocused.current = "baseText")}
-            onChange={(event) => onChange({ baseText: event.target.value })}
-          />
-        </Field>
-        <div>
-          <Style.ExampleLabel>Exemplo</Style.ExampleLabel>
-          <Style.Example>
-            {example === null ? "Sem exemplo: ninguém tem essa data preenchida ainda." : withMentionNames(example)}
-            {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
-          </Style.Example>
-          {exampleHint && <Style.Hint>{exampleHint}</Style.Hint>}
-        </div>
-      </Style.TextAndExample>
+      <Toggle>
+        <input type="checkbox" checked={values.useAi} onChange={(event) => onChange({ useAi: event.target.checked })} />
+        <span>
+          <strong>Escrever com IA (padrão)</strong>
+          <small>
+            A IA escreve uma mensagem nova a cada publicação. Opcional: desligue para publicar exatamente o texto-base,
+            com as variáveis ({"{Nome}"}, {"{Anos}"}…) trocadas pelos dados reais.
+          </small>
+        </span>
+      </Toggle>
 
-      <ChipList aria-label="Marcadores" style={{ marginTop: 10 }}>
-        {placeholders.map((name) => (
-          <Chip key={name} type="button" onClick={() => insert(name)} title={`Inserir {${name}}`}>
-            {`{${name}}`}
-          </Chip>
-        ))}
-        <Chip
-          type="button"
-          aria-expanded={picking}
-          disabled={mentionCount >= MAX_MENTIONS}
-          title="Marcar uma pessoa: ela recebe a notificação do Teams"
-          onClick={() => void openPicker()}
-        >
-          @ Marcar pessoa
-        </Chip>
-      </ChipList>
-
-      {picking && (
-        <Style.MentionPicker>
-          <input
-            autoFocus
-            placeholder="Buscar pelo nome"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setPicking(false);
-              if (event.key === "Enter") {
-                event.preventDefault(); // Enter marca a primeira pessoa, não envia o formulário
-                if (matches[0]) mention(matches[0]);
-              }
-            }}
-          />
-          {peopleError ? (
-            <small role="alert">{peopleError}</small>
-          ) : people === null ? (
-            <small>Carregando…</small>
-          ) : matches.length === 0 ? (
-            <small>Ninguém encontrado. Só funcionários com conta Microsoft podem ser marcados.</small>
+      {values.useAi && (
+        <Style.AiExample>
+          <Style.ExampleLabel>Exemplo com IA</Style.ExampleLabel>
+          {!aiActive ? (
+            <Style.Warning role="note">
+              A IA está {ai.enabled ? "sem API key" : "desligada"} na aba{" "}
+              <Link to="/ia">Inteligência artificial</Link>: por enquanto, sai o texto-base.
+            </Style.Warning>
+          ) : preview && !preview.ok ? (
+            <Style.PreviewResult $ok={false} role="status">
+              <strong>Não foi possível gerar o exemplo</strong>
+              <p>{preview.error}</p>
+            </Style.PreviewResult>
           ) : (
-            <ul>
-              {matches.map((person) => (
-                <li key={person.aadObjectId}>
-                  <button type="button" onClick={() => mention(person)}>
-                    {person.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <Style.Example aria-busy={previewing} role="status">
+              {preview?.ok ? preview.text : "Gerando um exemplo com a IA…"}
+              {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
+            </Style.Example>
           )}
-          <small>No texto fica {"{@Nome}"}; no Teams vira a @menção, e a pessoa é notificada.</small>
-        </Style.MentionPicker>
+          {aiActive && (
+            <Style.PreviewRow>
+              <Button
+                type="button"
+                $variant="ghost"
+                disabled={previewing}
+                onClick={() => void requestPreview(aiRequest)}
+              >
+                {previewing ? "Gerando…" : "↻ Gerar outro"}
+              </Button>
+              <Muted style={{ fontSize: "0.8rem" }}>
+                {exampleHint ? `${exampleHint} ` : ""}A cada publicação a IA escreve um texto novo; este é só um
+                exemplo. Atualiza sozinho quando você muda o formulário.
+              </Muted>
+            </Style.PreviewRow>
+          )}
+        </Style.AiExample>
+      )}
+
+      {values.useAi && (
+        <Toggle>
+          <input type="checkbox" checked={showBaseText} onChange={(event) => setShowBaseText(event.target.checked)} />
+          <span>
+            <strong>Editar o texto-base</strong>
+            <small>
+              Referência para a IA e texto publicado se ela falhar. É também onde se marcam pessoas (@ Marcar pessoa).
+            </small>
+          </span>
+        </Toggle>
+      )}
+
+      {baseTextVisible && (
+        <>
+        <Style.TextAndExample>
+          <Field>
+            Texto-base
+            <textarea
+              ref={baseTextRef}
+              rows={4}
+              maxLength={1000}
+              value={values.baseText}
+              onFocus={() => (lastFocused.current = "baseText")}
+              onChange={(event) => onChange({ baseText: event.target.value })}
+            />
+          </Field>
+          <div>
+            <Style.ExampleLabel>
+              {values.useAi ? "Exemplo do texto-base (se a IA falhar)" : "Exemplo"}
+            </Style.ExampleLabel>
+            <Style.Example>
+              {example === null ? "Sem exemplo: ninguém tem essa data preenchida ainda." : withMentionNames(example)}
+              {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
+            </Style.Example>
+            {exampleHint && <Style.Hint>{exampleHint}</Style.Hint>}
+          </div>
+        </Style.TextAndExample>
+
+        <ChipList aria-label="Marcadores" style={{ marginTop: 10 }}>
+          {placeholders.map((name) => (
+            <Chip key={name} type="button" onClick={() => insert(name)} title={`Inserir {${name}}`}>
+              {`{${name}}`}
+            </Chip>
+          ))}
+          <Chip
+            type="button"
+            aria-expanded={picking}
+            disabled={mentionCount >= MAX_MENTIONS}
+            title="Marcar uma pessoa: ela recebe a notificação do Teams"
+            onClick={() => void openPicker()}
+          >
+            @ Marcar pessoa
+          </Chip>
+        </ChipList>
+
+        {picking && (
+          <Style.MentionPicker>
+            <input
+              autoFocus
+              placeholder="Buscar pelo nome"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setPicking(false);
+                if (event.key === "Enter") {
+                  event.preventDefault(); // Enter marca a primeira pessoa, não envia o formulário
+                  if (matches[0]) mention(matches[0]);
+                }
+              }}
+            />
+            {peopleError ? (
+              <small role="alert">{peopleError}</small>
+            ) : people === null ? (
+              <small>Carregando…</small>
+            ) : matches.length === 0 ? (
+              <small>Ninguém encontrado. Só funcionários com conta Microsoft podem ser marcados.</small>
+            ) : (
+              <ul>
+                {matches.map((person) => (
+                  <li key={person.aadObjectId}>
+                    <button type="button" onClick={() => mention(person)}>
+                      {person.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <small>No texto fica {"{@Nome}"}; no Teams vira a @menção, e a pessoa é notificada.</small>
+          </Style.MentionPicker>
+        )}
+
+        </>
       )}
 
       <SectionTitle>Imagem</SectionTitle>
@@ -318,28 +413,9 @@ export default function MessageEditor({
       </Style.ImageRow>
       {imageError && <ErrorText role="alert">{imageError}</ErrorText>}
 
-      <SectionTitle>Estilo da IA</SectionTitle>
-      <Toggle>
-        <input type="checkbox" checked={values.useAi} onChange={(event) => onChange({ useAi: event.target.checked })} />
-        <span>
-          <strong>Escrever com IA (padrão)</strong>
-          <small>
-            A IA escreve uma mensagem nova a cada publicação, usando o texto-base como referência. Opcional: desligue
-            para publicar exatamente o texto-base, com as variáveis ({"{Nome}"}, {"{Anos}"}…) trocadas pelos dados
-            reais. Se a IA falhar, também sai o texto-base.
-          </small>
-        </span>
-      </Toggle>
-
+      {values.useAi && <SectionTitle>Estilo da IA</SectionTitle>}
       {values.useAi && (
         <Style.AiBlock>
-          {!aiActive && (
-            <Style.Warning role="note">
-              A IA está {ai.enabled ? "sem API key" : "desligada"} na aba{" "}
-              <Link to="/ia">Inteligência artificial</Link>: por enquanto, sai o texto-base.
-            </Style.Warning>
-          )}
-
 
           <Field>
             Orientações para a IA
@@ -431,29 +507,6 @@ export default function MessageEditor({
             )}
           </Style.PromptBox>
 
-          <Style.PreviewRow>
-            <Button type="button" $variant="ghost" disabled={previewing || !aiActive} onClick={() => void generate()}>
-              {previewing ? "Gerando…" : "✨ Gerar exemplo com IA"}
-            </Button>
-            <Muted style={{ fontSize: "0.85rem" }}>
-              Usa o estilo que está na tela, sem salvar nem publicar. Cada exemplo é uma chamada paga.
-            </Muted>
-          </Style.PreviewRow>
-          {preview && (
-            <Style.PreviewResult $ok={preview.ok} role="status">
-              {preview.ok ? (
-                <>
-                  <strong>Exemplo da IA</strong>
-                  <p>{preview.text}</p>
-                </>
-              ) : (
-                <>
-                  <strong>Não funcionou</strong>
-                  <p>{preview.error}</p>
-                </>
-              )}
-            </Style.PreviewResult>
-          )}
         </Style.AiBlock>
       )}
     </>
