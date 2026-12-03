@@ -9,12 +9,36 @@ export interface AiModel {
 /** SHORT: 1 frase · MEDIUM: 2 a 3 frases · LONG: mensagem festiva de 4 a 6 linhas */
 export type GreetingLength = "SHORT" | "MEDIUM" | "LONG";
 
-/** panel: chave salva no painel · env: ANTHROPIC_API_KEY do servidor · none: sem chave */
+/** panel: chave salva no painel · env: variável do provedor no .env do servidor · none: sem chave */
 export type AiKeySource = "panel" | "env" | "none";
+
+export type AiProviderId = "anthropic" | "openai" | "gemini" | "deepseek" | "mistral" | "openrouter";
+
+export interface AiKeyStatus {
+  source: AiKeySource;
+  hint: string | null;
+  problem: string | null;
+}
+
+/** Um provedor de IA e a situação da chave DESTA empresa nele. */
+export interface AiProvider {
+  id: AiProviderId;
+  name: string;
+  /** Variável do .env usada quando não há chave salva no painel (ex.: OPENAI_API_KEY). */
+  envVar: string;
+  keyUrl: string;
+  keyPlaceholder: string;
+  /** Sugestões; o primeiro é o padrão. Também dá para digitar outro ID. */
+  models: AiModel[];
+  key: AiKeyStatus;
+}
 
 /** GET /ai-settings. A API key nunca vem: só a dica, ex.: "sk-a••••1234". */
 export interface AiSettings {
   enabled: boolean;
+  /** Provedor em uso. `models` e `key` abaixo são os dele. */
+  provider: AiProviderId;
+  providers: AiProvider[];
   model: string;
   models: AiModel[];
   length: GreetingLength;
@@ -22,7 +46,7 @@ export interface AiSettings {
   instructions: string;
   tones: string[];
   defaultTones: string[];
-  key: { source: AiKeySource; hint: string | null; problem: string | null };
+  key: AiKeyStatus;
   /** false: o servidor não tem CREDENTIALS_ENCRYPTION_KEY e não guarda chave pelo painel. */
   canStoreKey: boolean;
   lastSuccessAt: string | null;
@@ -34,12 +58,15 @@ export interface AiSettings {
 /** PATCH /ai-settings: só os campos enviados mudam. */
 export interface AiSettingsChange {
   enabled?: boolean;
+  provider?: AiProviderId;
   model?: string;
   length?: GreetingLength;
   instructions?: string;
   tones?: string[];
   apiKey?: string;
   removeApiKey?: boolean;
+  /** De qual provedor são apiKey/removeApiKey. Sem ele: o `provider` enviado ou o em uso. */
+  keyProvider?: AiProviderId;
 }
 
 export type AiTestResult = { ok: true; model: string; text: string } | { ok: false; error: string };

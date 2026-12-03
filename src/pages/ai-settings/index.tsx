@@ -6,6 +6,8 @@ import {
   testAiSettings,
   updateAiSettings,
   type AiKeySource,
+  type AiProvider,
+  type AiProviderId,
   type AiSettings,
   type AiSettingsChange,
   type AiTestResult,
@@ -19,6 +21,9 @@ const KEY_SOURCE_LABEL: Record<AiKeySource, string> = {
   env: "Chave do servidor (.env)",
   none: "Nenhuma chave configurada",
 };
+
+/** Valor do <option> que libera o campo para digitar um ID de modelo fora das sugestões. */
+const CUSTOM_MODEL = "__custom__";
 
 /** Rota /ia. Carrega a configuração e entrega ao formulário. */
 export default function AiSettingsPage() {
@@ -41,22 +46,43 @@ export default function AiSettingsPage() {
 
 interface FormValues {
   enabled: boolean;
+  provider: AiProviderId;
   model: string;
-  /** Nova chave digitada. Vazio: mantém a atual. */
+  /** true: o admin escolheu "Outro modelo" e digita o ID. */
+  customModel: boolean;
+  /** Nova chave digitada (do provedor selecionado). Vazio: mantém a atual. */
   apiKey: string;
 }
 
+const isSuggested = (provider: AiProvider | undefined, model: string) =>
+  provider?.models.some((option) => option.id === model) ?? false;
+
+const providerById = (settings: AiSettings, id: AiProviderId) =>
+  settings.providers.find((provider) => provider.id === id);
+
 const toForm = (settings: AiSettings): FormValues => ({
   enabled: settings.enabled,
+  provider: settings.provider,
   model: settings.model,
+  customModel: !isSuggested(providerById(settings, settings.provider), settings.model),
   apiKey: "",
 });
 
-/** Só manda o que mudou: o PATCH do backend altera apenas os campos enviados. */
+/**
+ * Só manda o que mudou: o PATCH do backend altera apenas os campos enviados.
+ * Com o provedor trocado, a chave digitada vai para o NOVO provedor (o backend usa o
+ * `provider` do corpo) e o modelo vai junto, porque o do provedor antigo não serve.
+ */
 function changesBetween(saved: AiSettings, values: FormValues): AiSettingsChange {
   const change: AiSettingsChange = {};
+  const model = values.model.trim();
   if (values.enabled !== saved.enabled) change.enabled = values.enabled;
-  if (values.model !== saved.model) change.model = values.model;
+  if (values.provider !== saved.provider) {
+    change.provider = values.provider;
+    if (model) change.model = model;
+  } else if (model && model !== saved.model) {
+    change.model = model;
+  }
   if (values.apiKey.trim()) change.apiKey = values.apiKey.trim();
   return change;
 }
@@ -72,7 +98,10 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
 
   const change = changesBetween(saved, values);
   const dirty = Object.keys(change).length > 0;
-  const selectedModel = saved.models.find((model) => model.id === values.model);
+  const selectedProvider = providerById(saved, values.provider) ?? saved.providers[0];
+  const activeProvider = providerById(saved, saved.provider);
+  const selectedModel = selectedProvider.models.find((model) => model.id === values.model);
+  const registeredKeys = saved.providers.filter((provider) => provider.key.source !== "none");
 
   /** `{ ...current, [name]: value }` copia o objeto trocando só aquela chave. */
   function update<K extends keyof FormValues>(name: K, value: FormValues[K]) {
@@ -102,9 +131,32 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
     void save(change, "Configuração salva. Vale a partir do próximo anúncio.");
   }
 
-  function removeKey() {
-    if (!window.confirm("Remover a API key salva no painel?")) return;
-    void save({ removeApiKey: true }, "Chave do painel removida.");
+  /** Trocar de provedor começa pelo modelo padrão dele e descarta a chave digitada. */
+  function changeProvider(id: AiProviderId) {
+    const provider = providerById(saved, id);
+    const model = id === saved.provider ? saved.model : (provider?.models[0]?.id ?? "");
+    setValues((current) => ({
+      ...current,
+      provider: id,
+      model,
+      customModel: !isSuggested(provider, model),
+      apiKey: "",
+    }));
+    setNotice("");
+  }
+
+  function changeModel(option: string) {
+    if (option === CUSTOM_MODEL) {
+      setValues((current) => ({ ...current, customModel: true, model: "" }));
+    } else {
+      setValues((current) => ({ ...current, customModel: false, model: option }));
+    }
+    setNotice("");
+  }
+
+  function removeKey(provider: AiProvider) {
+    if (!window.confirm(`Remover a API key da ${provider.name} salva no painel?`)) return;
+    void save({ keyProvider: provider.id, removeApiKey: true }, `Chave da ${provider.name} removida.`);
   }
 
   async function runTest() {
@@ -133,6 +185,10 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
         </CardHeader>
 
         <Style.Facts>
+          <div>
+            <dt>Provedor</dt>
+            <dd>{activeProvider?.name ?? saved.provider}</dd>
+          </div>
           <div>
             <dt>API key</dt>
             <dd>
@@ -207,16 +263,45 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
           </Style.Toggle>
 
           <Field>
+            Provedor
+            <select value={values.provider} onChange={(event) => changeProvider(event.target.value as AiProviderId)}>
+              {saved.providers.map((provider) => (
+                <option key={provider.id} value={provider.id}>
+                  {provider.name}
+                  {provider.key.source === "none" ? " (sem chave)" : ""}
+                </option>
+              ))}
+            </select>
+            <small>Cada provedor tem a própria API key. Trocar de provedor não apaga as chaves dos outros.</small>
+          </Field>
+
+          <Field>
             Modelo
-            <select value={values.model} onChange={(event) => update("model", event.target.value)}>
-              {saved.models.map((model) => (
+            <select
+              value={values.customModel ? CUSTOM_MODEL : values.model}
+              onChange={(event) => changeModel(event.target.value)}
+            >
+              {selectedProvider.models.map((model) => (
                 <option key={model.id} value={model.id}>
                   {model.name}
                 </option>
               ))}
+              <option value={CUSTOM_MODEL}>Outro modelo (digitar o ID)…</option>
             </select>
-            {selectedModel && <small>{selectedModel.hint}</small>}
+            {selectedModel && !values.customModel && <small>{selectedModel.hint}</small>}
           </Field>
+
+          {values.customModel && (
+            <Field>
+              ID do modelo
+              <input
+                value={values.model}
+                placeholder={selectedProvider.models[0]?.id}
+                onChange={(event) => update("model", event.target.value)}
+              />
+              <small>Exatamente como aparece na documentação do provedor. Depois de salvar, use “Testar agora”.</small>
+            </Field>
+          )}
 
         </Style.Fields>
       </Card>
@@ -224,42 +309,70 @@ function AiSettingsForm({ initial }: { initial: AiSettings }) {
       <Card>
         <CardHeader>
           <div>
-            <h2>API key da Anthropic</h2>
+            <h2>API key da {selectedProvider.name}</h2>
             <p>
-              Crie em platform.claude.com → API keys. A chave do painel tem prioridade sobre a do servidor e é guardada
-              cifrada: depois de salva, ninguém consegue vê-la de novo, nem aqui.
+              Crie em{" "}
+              <a href={selectedProvider.keyUrl} target="_blank" rel="noreferrer">
+                {selectedProvider.keyUrl.replace(/^https:\/\//, "")}
+              </a>
+              . A chave do painel tem prioridade sobre a do servidor e é guardada cifrada: depois de salva, ninguém
+              consegue vê-la de novo, nem aqui.
             </p>
           </div>
         </CardHeader>
 
-        {saved.key.problem && <ErrorText role="alert">{saved.key.problem}</ErrorText>}
+        {selectedProvider.key.problem && <ErrorText role="alert">{selectedProvider.key.problem}</ErrorText>}
 
         {saved.canStoreKey ? (
           <Style.Fields>
             <Field>
-              {saved.key.source === "panel" ? "Trocar a chave" : "Nova chave"}
+              {selectedProvider.key.source === "panel" ? "Trocar a chave" : "Nova chave"}
               <input
                 type="password"
                 autoComplete="new-password"
-                placeholder="sk-ant-..."
+                placeholder={selectedProvider.keyPlaceholder}
                 value={values.apiKey}
                 onChange={(event) => update("apiKey", event.target.value)}
               />
-              <small>Deixe em branco para manter a chave atual.</small>
+              <small>
+                {selectedProvider.key.source === "none"
+                  ? "Obrigatória para usar este provedor."
+                  : `Deixe em branco para manter a chave atual (${KEY_SOURCE_LABEL[selectedProvider.key.source].toLowerCase()}).`}
+              </small>
             </Field>
-            {saved.key.source === "panel" && (
-              <div>
-                <Button type="button" $variant="danger" disabled={pending} onClick={removeKey}>
-                  Remover chave do painel
-                </Button>
-              </div>
-            )}
           </Style.Fields>
         ) : (
           <Muted>
-            Para salvar a chave pelo painel, o servidor precisa da variável CREDENTIALS_ENCRYPTION_KEY. Até lá, vale a
-            ANTHROPIC_API_KEY do .env.
+            Para salvar a chave pelo painel, o servidor precisa da variável CREDENTIALS_ENCRYPTION_KEY. Até lá, vale a{" "}
+            {selectedProvider.envVar} do .env.
           </Muted>
+        )}
+
+        {registeredKeys.length > 0 && (
+          <Style.Facts>
+            {registeredKeys.map((provider) => (
+              <div key={provider.id}>
+                <dt>
+                  {provider.name}
+                  {provider.id === saved.provider && " · em uso"}
+                </dt>
+                <dd>
+                  {KEY_SOURCE_LABEL[provider.key.source]}
+                  {provider.key.hint && <code>{provider.key.hint}</code>}
+                  {provider.key.source === "panel" && (
+                    <Button
+                      type="button"
+                      $variant="danger"
+                      disabled={pending}
+                      onClick={() => removeKey(provider)}
+                    >
+                      Remover
+                    </Button>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </Style.Facts>
         )}
       </Card>
 
@@ -315,7 +428,9 @@ function statusLabel(settings: AiSettings): string {
 }
 
 function modelName(settings: AiSettings, id: string): string {
-  return settings.models.find((model) => model.id === id)?.name ?? id;
+  const name = settings.models.find((model) => model.id === id)?.name ?? id;
+  const provider = providerById(settings, settings.provider)?.name;
+  return provider ? `${name} (${provider})` : name;
 }
 
 /** "2026-11-09T17:05:00.000Z" → "09/11/2026, 14:05" (no fuso do navegador). */
