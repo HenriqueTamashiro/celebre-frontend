@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { AgendaItem } from "../../services/celebrations";
+import type { AiTestResult } from "../../services/ai-settings";
+import { previewAgendaAi, type AgendaItem } from "../../services/celebrations";
 import { Button, Muted, Tag } from "../../styles/ui";
 import { timeOf } from "../../utils/celebration-format";
 import { longDate, yearsLabel } from "../../utils/dates";
@@ -10,9 +11,48 @@ import * as Style from "./styled";
  * Conteúdo da janela de detalhes: o que sai no Teams naquele dia, em qual canal, e o
  * prompt que a IA recebe. "Copiar mensagem" serve para publicar à mão, se preciso.
  * (O título — emoji + nome — fica na barra da janela.)
+ *
+ * Item escrito pela IA e ainda não publicado: o balão mostra um exemplo gerado pela IA
+ * (chamada paga) e o texto-base fica recolhido, como reserva. A janela é montada com
+ * key={item.key}, então trocar de item recomeça o exemplo do zero.
  */
 export default function DetailPanel({ item }: { item: AgendaItem }) {
   const [copied, setCopied] = useState<"message" | "prompt" | null>(null);
+  const wantsAiExample = item.writtenBy === "ai" && !item.postedAt;
+  const [aiExample, setAiExample] = useState<AiTestResult | null>(null);
+  // Começa "carregando" quando o exemplo vai ser pedido logo ao abrir a janela.
+  const [loading, setLoading] = useState(wantsAiExample);
+  // Cada clique em "Gerar outro" soma 1 e dispara um pedido novo.
+  const [round, setRound] = useState(0);
+
+  // Depende de date + key (não do objeto item): recarregar a Agenda não gera outra chamada paga.
+  const { date, key } = item;
+  useEffect(() => {
+    if (!wantsAiExample) return;
+    const controller = new AbortController();
+    previewAgendaAi({ date, key }, controller.signal)
+      .catch(
+        (error: unknown): AiTestResult => ({
+          ok: false,
+          error: error instanceof Error ? error.message : "Não foi possível gerar o exemplo.",
+        }),
+      )
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setAiExample(result);
+        setLoading(false);
+      });
+    // Fechar a janela ou pedir outro antes da resposta cancela o pedido anterior.
+    return () => controller.abort();
+  }, [wantsAiExample, date, key, round]);
+
+  function generateAnother() {
+    setLoading(true);
+    setRound((value) => value + 1);
+  }
+
+  const aiText = aiExample?.ok ? aiExample.text : null;
+  const shownMessage = aiText ?? item.message;
 
   async function copy(what: "message" | "prompt", text: string) {
     try {
@@ -55,18 +95,41 @@ export default function DetailPanel({ item }: { item: AgendaItem }) {
           <strong>Celebre</strong>
           <span>{item.postedAt ? timeOf(item.postedAt) : item.time}</span>
         </Style.BubbleHeader>
-        <p>{item.message}</p>
+        <p aria-busy={loading}>
+          {wantsAiExample && !aiExample ? "Gerando um exemplo com a IA…" : shownMessage}
+        </p>
       </Style.Bubble>
       <Style.Note>
         {item.postedAt
           ? `✓ Publicado às ${timeOf(item.postedAt)}.`
-          : item.writtenBy === "ai"
-            ? "✨ A IA escreve uma mensagem nova na hora de publicar. Acima, o texto-base, usado se a IA falhar."
-            : "Sai exatamente este texto."}
+          : !wantsAiExample
+            ? "Sai exatamente este texto."
+            : aiText
+              ? "✨ Exemplo com IA: na hora de publicar, a IA escreve outra mensagem no mesmo estilo."
+              : aiExample && !aiExample.ok
+                ? `⚠️ Não foi possível gerar o exemplo: ${aiExample.error} Acima, o texto-base, usado se a IA falhar.`
+                : "✨ A IA escreve uma mensagem nova na hora de publicar."}
       </Style.Note>
 
+      {wantsAiExample && aiExample && (
+        <details>
+          <Style.PromptTitle as="summary">Texto-base (usado se a IA falhar)</Style.PromptTitle>
+          <Style.Prompt>{item.message}</Style.Prompt>
+        </details>
+      )}
+
       <Style.PanelActions>
-        <Button type="button" onClick={() => void copy("message", item.message)}>
+        {wantsAiExample && (
+          <Button
+            type="button"
+            $variant="ghost"
+            disabled={loading}
+            onClick={generateAnother}
+          >
+            {loading ? "Gerando…" : "↻ Gerar outro"}
+          </Button>
+        )}
+        <Button type="button" onClick={() => void copy("message", shownMessage)}>
           {copied === "message" ? "Copiado!" : "Copiar mensagem"}
         </Button>
         {item.aiPrompt && (

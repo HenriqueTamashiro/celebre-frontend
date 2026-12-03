@@ -209,7 +209,7 @@ function Calendar({ start, items, zoom }: { start: Date; items: AgendaItem[]; zo
             </>
           }
         >
-          <DetailPanel item={selected} />
+          <DetailPanel key={selected.key} item={selected} />
         </FloatingWindow>
       )}
     </>

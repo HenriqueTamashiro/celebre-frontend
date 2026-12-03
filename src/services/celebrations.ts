@@ -179,3 +179,14 @@ export const uploadImage = (file: File) => {
 
 /** Link da imagem (o mesmo que o Teams usa, sem login). */
 export const imageUrl = (imageFile: string) => apiUrl(`/uploads/${imageFile}`);
+
+/**
+ * Exemplo da IA para um item da Agenda. Só identifica o item (data + key): o servidor
+ * monta a mensagem como na publicação. Cada chamada é paga (no máximo 10 por minuto).
+ */
+export const previewAgendaAi = (item: Pick<AgendaItem, "date" | "key">, signal?: AbortSignal) =>
+  apiFetch<AiTestResult>("/agenda/ai-preview", {
+    method: "POST",
+    body: { date: item.date, key: item.key },
+    signal,
+  });
