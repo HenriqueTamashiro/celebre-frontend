@@ -125,7 +125,9 @@ export default function MessageEditor({
   const [prompt, setPrompt] = useState<AiPromptPreview | null>(null);
   const [promptError, setPromptError] = useState("");
   // "@ Marcar pessoa": os funcionários com conta Microsoft (carregados ao abrir).
-  const [picking, setPicking] = useState(false);
+  /** Onde a pessoa escolhida entra: no texto-base ({@Nome}) ou na mensagem fixada (@Nome). */
+  const [picking, setPicking] = useState<"baseText" | "fixed" | null>(null);
+  const fixedTextRef = useRef<HTMLTextAreaElement>(null);
   const [people, setPeople] = useState<Mention[] | null>(null);
   const [peopleError, setPeopleError] = useState("");
   const [query, setQuery] = useState("");
@@ -217,8 +219,8 @@ export default function MessageEditor({
     });
   }
 
-  async function openPicker() {
-    setPicking((open) => !open);
+  async function openPicker(target: "baseText" | "fixed") {
+    setPicking((open) => (open === target ? null : target));
     if (people) return;
     try {
       const table = await getEmployeeTable();
@@ -234,13 +236,30 @@ export default function MessageEditor({
     }
   }
 
-  /** Insere "{@Nome}" no texto-base (onde estava o cursor) e guarda quem é a pessoa. */
+  /**
+   * Marca uma pessoa e guarda quem é ela (a lista `mentions` diz ao Teams QUEM notificar).
+   * Texto-base: insere "{@Diego Manarelli}". Mensagem fixada (anúncio): insere "@Diego Manarelli",
+   * como a IA escreve; o backend troca pelo marcador e o card faz a @menção.
+   */
   function mention(person: Mention) {
-    insert(`@${person.name}`, "baseText");
+    if (picking === "fixed" && fixedText && fixedText.value !== null) {
+      const element = fixedTextRef.current;
+      const current = fixedText.value;
+      const token = `@${person.name}`;
+      const start = element?.selectionStart ?? current.length;
+      const end = element?.selectionEnd ?? current.length;
+      fixedText.onChange(current.slice(0, start) + token + current.slice(end));
+      requestAnimationFrame(() => {
+        element?.focus();
+        element?.setSelectionRange(start + token.length, start + token.length);
+      });
+    } else {
+      insert(`@${person.name}`, "baseText");
+    }
     if (!values.mentions.some((item) => item.aadObjectId === person.aadObjectId)) {
       onChange({ mentions: [...values.mentions, person] });
     }
-    setPicking(false);
+    setPicking(null);
     setQuery("");
   }
 
@@ -267,6 +286,46 @@ export default function MessageEditor({
     .filter((person) => person.name.toLocaleLowerCase("pt-BR").includes(search))
     .slice(0, PEOPLE_SHOWN);
   const mentionCount = new Set([...values.baseText.matchAll(MENTION_TOKEN)].map((match) => match[1])).size;
+
+  const picker = (
+      <Style.MentionPicker>
+        <input
+          autoFocus
+          placeholder="Buscar pelo nome"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setPicking(null);
+            if (event.key === "Enter") {
+              event.preventDefault(); // Enter marca a primeira pessoa, não envia o formulário
+              if (matches[0]) mention(matches[0]);
+            }
+          }}
+        />
+        {peopleError ? (
+          <small role="alert">{peopleError}</small>
+        ) : people === null ? (
+          <small>Carregando…</small>
+        ) : matches.length === 0 ? (
+          <small>Ninguém encontrado. Só funcionários com conta Microsoft podem ser marcados.</small>
+        ) : (
+          <ul>
+            {matches.map((person) => (
+              <li key={person.aadObjectId}>
+                <button type="button" onClick={() => mention(person)}>
+                  {person.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <small>
+          {picking === "fixed"
+            ? "No texto fica @Nome; no Teams vira a @menção, e a pessoa é notificada."
+            : <>No texto fica {"{@Nome}"}; no Teams vira a @menção, e a pessoa é notificada.</>}
+        </small>
+      </Style.MentionPicker>
+  );
 
   return (
     <>
@@ -298,12 +357,25 @@ export default function MessageEditor({
             <Field>
               Texto que será publicado
               <textarea
+                ref={fixedTextRef}
                 rows={6}
                 maxLength={2000}
                 value={fixedText.value}
                 onChange={(event) => fixedText.onChange(event.target.value)}
                 autoFocus
               />
+              <ChipList aria-label="Marcar pessoas">
+                <Chip
+                  type="button"
+                  aria-expanded={picking === "fixed"}
+                  disabled={values.mentions.length >= MAX_MENTIONS}
+                  title="Marcar uma pessoa: ela recebe a notificação do Teams"
+                  onClick={() => void openPicker("fixed")}
+                >
+                  @ Marcar pessoa
+                </Chip>
+              </ChipList>
+              {picking === "fixed" && picker}
             </Field>
           ) : (
             <Style.Example aria-busy={previewing} role="status">
@@ -338,6 +410,7 @@ export default function MessageEditor({
                 onClick={() => {
                   if (editingFixed) fixedText.onCommit?.(fixedText.value);
                   setEditingFixed(!editingFixed);
+                  setPicking(null);
                 }}
               >
                 {editingFixed ? "Pronto" : "✏️ Editar texto"}
@@ -447,50 +520,16 @@ export default function MessageEditor({
           ))}
           <Chip
             type="button"
-            aria-expanded={picking}
+            aria-expanded={picking === "baseText"}
             disabled={mentionCount >= MAX_MENTIONS}
             title="Marcar uma pessoa: ela recebe a notificação do Teams"
-            onClick={() => void openPicker()}
+            onClick={() => void openPicker("baseText")}
           >
             @ Marcar pessoa
           </Chip>
         </ChipList>
 
-        {picking && (
-          <Style.MentionPicker>
-            <input
-              autoFocus
-              placeholder="Buscar pelo nome"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setPicking(false);
-                if (event.key === "Enter") {
-                  event.preventDefault(); // Enter marca a primeira pessoa, não envia o formulário
-                  if (matches[0]) mention(matches[0]);
-                }
-              }}
-            />
-            {peopleError ? (
-              <small role="alert">{peopleError}</small>
-            ) : people === null ? (
-              <small>Carregando…</small>
-            ) : matches.length === 0 ? (
-              <small>Ninguém encontrado. Só funcionários com conta Microsoft podem ser marcados.</small>
-            ) : (
-              <ul>
-                {matches.map((person) => (
-                  <li key={person.aadObjectId}>
-                    <button type="button" onClick={() => mention(person)}>
-                      {person.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <small>No texto fica {"{@Nome}"}; no Teams vira a @menção, e a pessoa é notificada.</small>
-          </Style.MentionPicker>
-        )}
+        {picking === "baseText" && picker}
 
         </>
       )}

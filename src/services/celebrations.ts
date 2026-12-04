@@ -103,8 +103,11 @@ export const updateNotice = (id: string, input: NoticeInput) =>
   apiFetch<Notice>(`/notices/${encodeURIComponent(id)}`, { method: "PUT", body: input });
 
 /** Fixa (ou limpa, com null) só a mensagem da IA do anúncio, sem salvar o resto do formulário. */
-export const saveNoticeAiText = (id: string, aiText: string | null) =>
-  apiFetch<Notice>(`/notices/${encodeURIComponent(id)}/ai-text`, { method: "PUT", body: { aiText } });
+export const saveNoticeAiText = (id: string, aiText: string | null, mentions: Mention[]) =>
+  apiFetch<Notice>(`/notices/${encodeURIComponent(id)}/ai-text`, {
+    method: "PUT",
+    body: { aiText, mentions },
+  });
 
 export const deleteNotice = (id: string) => apiFetch<void>(`/notices/${encodeURIComponent(id)}`, { method: "DELETE" });
 

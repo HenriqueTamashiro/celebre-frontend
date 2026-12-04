@@ -100,7 +100,7 @@ export default function NoticeEditor({
     }
     setAiTextStatus("Salvando a mensagem…");
     try {
-      onAiTextSaved(await saveNoticeAiText(notice.id, aiText?.trim() || null));
+      onAiTextSaved(await saveNoticeAiText(notice.id, aiText?.trim() || null, values.mentions));
       setAiTextStatus(aiText ? "✓ Mensagem fixada e salva: é ela que será publicada." : "✓ Mensagem removida.");
     } catch (caught) {
       setAiTextStatus(`⚠️ Não foi possível salvar a mensagem: ${describeError(caught)}`);
