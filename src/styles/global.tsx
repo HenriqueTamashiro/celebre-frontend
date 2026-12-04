@@ -34,6 +34,15 @@ export const GlobalStyle = createGlobalStyle`
     font: inherit;
   }
 
+  /*
+   * Caixas de texto esticam só para baixo: puxar para o lado fazia a caixa passar da
+   * janela/painel onde está. Para ter mais largura, aumente a janela (ex.: a da Agenda).
+   */
+  textarea {
+    resize: vertical;
+    max-width: 100%;
+  }
+
   h1,
   h2,
   h3 {

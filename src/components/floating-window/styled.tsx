@@ -7,8 +7,12 @@ export const Window = styled.div`
   z-index: 50;
   display: flex;
   flex-direction: column;
+  min-width: 320px;
+  min-height: 160px;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 24px);
+  /* Puxe o canto de baixo à direita para aumentar ou diminuir a janela. */
+  resize: both;
   border-radius: ${({ theme }) => theme.radius};
   border: 1px solid ${({ theme }) => theme.colors.borderStrong};
   background: ${({ theme }) => theme.colors.surface};
@@ -24,7 +28,10 @@ export const Window = styled.div`
     top: auto !important;
     bottom: 8px;
     width: auto !important;
+    height: auto !important;
+    min-width: 0;
     max-height: 70vh;
+    resize: none;
   }
 `;
 
@@ -90,6 +97,9 @@ export const Close = styled.button`
 `;
 
 export const Body = styled.div`
+  /* Ocupa a altura que sobrar e rola por dentro quando a janela fica baixa. */
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px;
 `;
