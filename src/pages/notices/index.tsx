@@ -181,6 +181,9 @@ function NoticesView({ initial }: { initial: PageData }) {
           ai={initial.ai}
           onDirtyChange={setDirty}
           onSaved={saved}
+          onAiTextSaved={(notice) =>
+            setNotices((list) => list.map((item) => (item.id === notice.id ? notice : item)))
+          }
           onDeleted={removed}
         />
       </Style.EditorSlot>

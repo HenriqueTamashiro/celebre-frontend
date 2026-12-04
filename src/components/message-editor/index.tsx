@@ -59,7 +59,15 @@ interface Props {
    * quando alguém clica em "Gerar"; nada é gerado sozinho. Sem esta prop (celebrações),
    * o exemplo com IA se refaz sozinho a cada alteração.
    */
-  fixedText?: { value: string | null; onChange: (text: string | null) => void };
+  fixedText?: {
+    value: string | null;
+    /** A cada mudança na tela (inclusive enquanto digita). */
+    onChange: (text: string | null) => void;
+    /** Quando o texto fica pronto: gerado, limpo ou "Pronto" depois de editar. Ex.: salvar no anúncio. */
+    onCommit?: (text: string | null) => void;
+    /** Situação do salvamento. Ex.: "✓ Mensagem fixada e salva." */
+    status?: string | null;
+  };
 }
 
 const PROMPT_DELAY_MS = 400;
@@ -101,6 +109,7 @@ export default function MessageEditor({
 }: Props) {
   const fixedMode = fixedText !== undefined;
   const onFixedChange = fixedText?.onChange;
+  const onFixedCommit = fixedText?.onCommit;
   const [editingFixed, setEditingFixed] = useState(false);
   const baseTextRef = useRef<HTMLTextAreaElement>(null);
   const instructionsRef = useRef<HTMLTextAreaElement>(null);
@@ -137,7 +146,10 @@ export default function MessageEditor({
         if (run === previewRun.current) {
           setPreview(result);
           // Anúncio: o texto gerado vira a mensagem fixada (vai junto ao salvar).
-          if (result.ok) onFixedChange?.(result.text);
+          if (result.ok) {
+            onFixedChange?.(result.text);
+            onFixedCommit?.(result.text);
+          }
         }
       } catch (caught) {
         if (run === previewRun.current) setPreview({ ok: false, error: describeError(caught) });
@@ -145,7 +157,7 @@ export default function MessageEditor({
         if (run === previewRun.current) setPreviewing(false);
       }
     },
-    [onPreview, onFixedChange],
+    [onPreview, onFixedChange, onFixedCommit],
   );
 
   /**
@@ -320,7 +332,14 @@ export default function MessageEditor({
               {previewing ? "Gerando…" : fixedText.value ? "↻ Gerar outro" : "✨ Gerar mensagem com IA"}
             </Button>
             {fixedText.value !== null && (
-              <Button type="button" $variant="ghost" onClick={() => setEditingFixed((open) => !open)}>
+              <Button
+                type="button"
+                $variant="ghost"
+                onClick={() => {
+                  if (editingFixed) fixedText.onCommit?.(fixedText.value);
+                  setEditingFixed(!editingFixed);
+                }}
+              >
                 {editingFixed ? "Pronto" : "✏️ Editar texto"}
               </Button>
             )}
@@ -331,13 +350,14 @@ export default function MessageEditor({
                 onClick={() => {
                   setEditingFixed(false);
                   fixedText.onChange(null);
+                  fixedText.onCommit?.(null);
                 }}
               >
                 Limpar
               </Button>
             )}
             <Muted style={{ fontSize: "0.8rem" }}>
-              Só muda quando você gerar outra ou editar. Salve o anúncio para guardar.
+              {fixedText.status ?? "Só muda quando você gerar outra ou editar."}
             </Muted>
           </Style.PreviewRow>
         </Style.AiExample>

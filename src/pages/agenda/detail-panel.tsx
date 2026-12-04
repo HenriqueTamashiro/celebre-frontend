@@ -77,7 +77,10 @@ export default function DetailPanel({
   }
 
   const aiText = aiExample?.ok ? aiExample.text : null;
-  const shownMessage = item.customMessage ?? item.fixedMessage ?? aiText ?? item.message;
+  // Já publicado: o texto que saiu de verdade (guardado no post). Antes disso, o que vai sair.
+  const shownMessage = item.postedAt
+    ? (item.postedMessage ?? "(O texto publicado não foi registrado: saiu antes desta versão do Celebre.)")
+    : (item.customMessage ?? item.fixedMessage ?? aiText ?? item.message);
 
   /** Começa a edição pelo que está no balão (o exemplo da IA, se houver). */
   function startEditing() {

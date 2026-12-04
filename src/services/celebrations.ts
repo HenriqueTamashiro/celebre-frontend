@@ -102,6 +102,10 @@ export const createNotice = (input: NoticeInput) => apiFetch<Notice>("/notices",
 export const updateNotice = (id: string, input: NoticeInput) =>
   apiFetch<Notice>(`/notices/${encodeURIComponent(id)}`, { method: "PUT", body: input });
 
+/** Fixa (ou limpa, com null) só a mensagem da IA do anúncio, sem salvar o resto do formulário. */
+export const saveNoticeAiText = (id: string, aiText: string | null) =>
+  apiFetch<Notice>(`/notices/${encodeURIComponent(id)}/ai-text`, { method: "PUT", body: { aiText } });
+
 export const deleteNotice = (id: string) => apiFetch<void>(`/notices/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** Uma publicação prevista (ou já feita): "Aniversário da Beatriz, 17/11 às 09:00". */
@@ -139,6 +143,8 @@ export interface AgendaItem {
   writtenBy: "custom" | "fixed" | "ai" | "text";
   /** Quando saiu no Teams (ISO). null: ainda não publicada. */
   postedAt: string | null;
+  /** O texto que saiu no Teams. null: não publicada (ou publicada antes de o texto ser guardado). */
+  postedMessage: string | null;
 }
 
 /** GET /agenda?from=2026-11-08&to=2026-12-12 (no máximo 120 dias). */

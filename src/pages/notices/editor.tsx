@@ -11,6 +11,7 @@ import {
   deleteNotice,
   noticeAiPrompt,
   previewNoticeAi,
+  saveNoticeAiText,
   updateNotice,
   type Notice,
   type NoticeInput,
@@ -52,13 +53,23 @@ interface Props {
   ai: AiSettings;
   onDirtyChange: (dirty: boolean) => void;
   onSaved: (notice: Notice) => void;
+  /** A mensagem da IA foi fixada (salva sozinha): atualiza a lista sem mexer no resto do formulário. */
+  onAiTextSaved: (notice: Notice) => void;
   onDeleted: (id: string) => void;
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /** Formulário de um anúncio: título, quando (todo ano ou uma vez), onde, a mensagem e o estilo da IA. */
-export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSaved, onDeleted }: Props) {
+export default function NoticeEditor({
+  notice,
+  channels,
+  ai,
+  onDirtyChange,
+  onSaved,
+  onAiTextSaved,
+  onDeleted,
+}: Props) {
   const initial: NoticeInput = notice ? withoutId(notice) : { ...BLANK, ...companyStyle(ai) };
   const [values, setValues] = useState(initial);
   const [dateText, setDateText] = useState(
@@ -67,6 +78,7 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [aiTextStatus, setAiTextStatus] = useState<string | null>(null);
   /** O erro da data só aparece depois de sair do campo ("20/" ainda está sendo digitado). */
   const [dateChecked, setDateChecked] = useState(false);
 
@@ -74,6 +86,25 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
     setValues((current) => ({ ...current, ...patch }));
     setSavedAt(null);
     onDirtyChange(true);
+  }
+
+  /**
+   * A mensagem da IA é salva sozinha assim que fica pronta (gerada, editada ou limpa): o que
+   * aparece aqui é o que será publicado, sem depender do botão Salvar.
+   * Anúncio novo (sem id): vai junto quando ele for salvo.
+   */
+  async function commitAiText(aiText: string | null) {
+    if (!notice) {
+      setAiTextStatus("Anúncio novo: a mensagem é guardada quando você salvar o anúncio.");
+      return;
+    }
+    setAiTextStatus("Salvando a mensagem…");
+    try {
+      onAiTextSaved(await saveNoticeAiText(notice.id, aiText?.trim() || null));
+      setAiTextStatus(aiText ? "✓ Mensagem fixada e salva: é ela que será publicada." : "✓ Mensagem removida.");
+    } catch (caught) {
+      setAiTextStatus(`⚠️ Não foi possível salvar a mensagem: ${describeError(caught)}`);
+    }
   }
 
   const stored = textToStorage(dateText);
@@ -221,7 +252,13 @@ export default function NoticeEditor({ notice, channels, ai, onDirtyChange, onSa
         }}
         onPreview={previewNoticeAi}
         loadPrompt={noticeAiPrompt}
-        fixedText={{ value: values.aiText, onChange: (aiText) => change({ aiText }) }}
+        fixedText={{
+          value: values.aiText,
+          // Não marca o formulário como alterado: a mensagem é salva sozinha (commitAiText).
+          onChange: (aiText) => setValues((current) => ({ ...current, aiText })),
+          onCommit: (aiText) => void commitAiText(aiText),
+          status: aiTextStatus,
+        }}
       />
 
       {error && (
