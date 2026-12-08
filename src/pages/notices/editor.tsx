@@ -18,10 +18,22 @@ import {
   type NoticeRecurrence,
 } from "../../services/celebrations";
 import type { AnnouncementChannel } from "../../services/channels";
-import { Button, Card, ErrorText, Field, FormRow, Muted, SectionTitle, Toggle } from "../../styles/ui";
+import {
+  Button,
+  Card,
+  ErrorText,
+  Field,
+  FormRow,
+  Muted,
+  SectionTitle,
+  Toggle,
+} from "../../styles/ui";
 import { storageToText, textToStorage, yearsLabel } from "../../utils/dates";
 import { collapseSpaces, lastGrapheme } from "../../utils/format";
-import { fillPlaceholders, NOTICE_PLACEHOLDERS } from "../../utils/placeholders";
+import {
+  fillPlaceholders,
+  NOTICE_PLACEHOLDERS,
+} from "../../utils/placeholders";
 import { companyStyle } from "../../utils/message-style";
 import * as Style from "../celebrations/styled";
 
@@ -70,10 +82,16 @@ export default function NoticeEditor({
   onAiTextSaved,
   onDeleted,
 }: Props) {
-  const initial: NoticeInput = notice ? withoutId(notice) : { ...BLANK, ...companyStyle(ai) };
+  const initial: NoticeInput = notice
+    ? withoutId(notice)
+    : { ...BLANK, ...companyStyle(ai) };
   const [values, setValues] = useState(initial);
   const [dateText, setDateText] = useState(
-    notice ? storageToText(`${notice.year ?? "-"}-${pad(notice.month)}-${pad(notice.day)}`) : "",
+    notice
+      ? storageToText(
+          `${notice.year ?? "-"}-${pad(notice.month)}-${pad(notice.day)}`,
+        )
+      : "",
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -95,15 +113,29 @@ export default function NoticeEditor({
    */
   async function commitAiText(aiText: string | null) {
     if (!notice) {
-      setAiTextStatus("Anúncio novo: a mensagem é guardada quando você salvar o anúncio.");
+      setAiTextStatus(
+        "Anúncio novo: a mensagem é guardada quando você salvar o anúncio.",
+      );
       return;
     }
     setAiTextStatus("Salvando a mensagem…");
     try {
-      onAiTextSaved(await saveNoticeAiText(notice.id, aiText?.trim() || null, values.mentions));
-      setAiTextStatus(aiText ? "✓ Mensagem fixada e salva: é ela que será publicada." : "✓ Mensagem removida.");
+      onAiTextSaved(
+        await saveNoticeAiText(
+          notice.id,
+          aiText?.trim() || null,
+          values.mentions,
+        ),
+      );
+      setAiTextStatus(
+        aiText
+          ? "✓ Mensagem fixada e salva: é ela que será publicada."
+          : "✓ Mensagem removida.",
+      );
     } catch (caught) {
-      setAiTextStatus(`⚠️ Não foi possível salvar a mensagem: ${describeError(caught)}`);
+      setAiTextStatus(
+        `⚠️ Não foi possível salvar a mensagem: ${describeError(caught)}`,
+      );
     }
   }
 
@@ -114,12 +146,16 @@ export default function NoticeEditor({
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!date) {
-      setError("Informe a data: 20/11, ou 19/12/2026 para um aviso de um dia só.");
+      setError(
+        "Informe a data: 20/11, ou 19/12/2026 para um aviso de um dia só.",
+      );
       return;
     }
     const year = date[1] === "-" ? null : Number(date[1]);
     if (values.recurrence === "ONCE" && year === null) {
-      setError("Aviso de um dia só precisa da data completa, com o ano (ex.: 19/12/2026).");
+      setError(
+        "Aviso de um dia só precisa da data completa, com o ano (ex.: 19/12/2026).",
+      );
       return;
     }
     setPending(true);
@@ -135,9 +171,16 @@ export default function NoticeEditor({
         aiPrompt: values.aiPrompt?.trim() || null,
         aiText: values.aiText?.trim() || null,
       };
-      const result = notice ? await updateNotice(notice.id, input) : await createNotice(input);
+      const result = notice
+        ? await updateNotice(notice.id, input)
+        : await createNotice(input);
       onSaved(result);
-      setSavedAt(new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+      setSavedAt(
+        new Date().toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      );
     } catch (caught) {
       setError(describeError(caught));
     } finally {
@@ -146,7 +189,8 @@ export default function NoticeEditor({
   }
 
   async function remove() {
-    if (!notice || !window.confirm(`Excluir o anúncio "${notice.title}"?`)) return;
+    if (!notice || !window.confirm(`Excluir o anúncio "${notice.title}"?`))
+      return;
     setPending(true);
     setError("");
     try {
@@ -161,14 +205,40 @@ export default function NoticeEditor({
   const example = exampleFor(values, date);
 
   return (
-    <Card as="form" onSubmit={(event: FormEvent) => void save(event)} aria-label="Editar anúncio">
+    <Card
+      as="form"
+      onSubmit={(event: FormEvent) => void save(event)}
+      aria-label="Editar anúncio"
+    >
+      <Style.ActionsUpper>
+        {notice && (
+          <Button
+            type="button"
+            $variant="danger"
+            disabled={pending}
+            onClick={() => void remove()}
+            aria-label="Excluir"
+            title="Excluir"
+          >
+            🗑️
+            <span>Excluir</span>
+          </Button>
+        )}
+        <Button $variant="save" type="submit" disabled={pending}>
+          💾
+          <span>{pending ? "Salvando…" : "Salvar"}</span>
+        </Button>
+        {savedAt && <Muted>✓ Salvo às {savedAt}</Muted>}
+      </Style.ActionsUpper>
       <Style.TopRow>
         <Field>
           Emoji
           <input
             value={values.emoji}
             maxLength={16}
-            onChange={(event) => change({ emoji: lastGrapheme(event.target.value) })}
+            onChange={(event) =>
+              change({ emoji: lastGrapheme(event.target.value) })
+            }
           />
         </Field>
         <Field>
@@ -179,11 +249,18 @@ export default function NoticeEditor({
             required
             placeholder="Ex.: Dia da Consciência Negra"
             onChange={(event) => change({ title: event.target.value })}
-            onBlur={() => values.title !== collapseSpaces(values.title) && change({ title: collapseSpaces(values.title) })}
+            onBlur={() =>
+              values.title !== collapseSpaces(values.title) &&
+              change({ title: collapseSpaces(values.title) })
+            }
           />
         </Field>
         <Toggle>
-          <input type="checkbox" checked={values.active} onChange={(event) => change({ active: event.target.checked })} />
+          <input
+            type="checkbox"
+            checked={values.active}
+            onChange={(event) => change({ active: event.target.checked })}
+          />
           <span>
             <strong>{values.active ? "Ativo" : "Pausado"}</strong>
           </span>
@@ -196,7 +273,9 @@ export default function NoticeEditor({
           Repetição
           <select
             value={values.recurrence}
-            onChange={(event) => change({ recurrence: event.target.value as NoticeRecurrence })}
+            onChange={(event) =>
+              change({ recurrence: event.target.value as NoticeRecurrence })
+            }
           >
             <option value="YEARLY">Todo ano</option>
             <option value="ONCE">Uma vez só</option>
@@ -207,7 +286,11 @@ export default function NoticeEditor({
           <DateInput
             text={dateText}
             invalid={dateInvalid}
-            placeholder={values.recurrence === "ONCE" ? "dd/mm/aaaa" : "dd/mm (ou dd/mm/aaaa)"}
+            placeholder={
+              values.recurrence === "ONCE"
+                ? "dd/mm/aaaa"
+                : "dd/mm (ou dd/mm/aaaa)"
+            }
             onTextChange={(text) => {
               setDateText(text);
               setDateChecked(false);
@@ -224,13 +307,20 @@ export default function NoticeEditor({
         </Field>
         <Field>
           Horário
-          <TimeSelect value={values.time} onChange={(time) => change({ time })} />
+          <TimeSelect
+            value={values.time}
+            onChange={(time) => change({ time })}
+          />
         </Field>
       </FormRow>
 
       <SectionTitle>Onde postar</SectionTitle>
       <FormRow $columns={2}>
-        <ChannelSelect channels={channels} value={values.channelId} onChange={(channelId) => change({ channelId })} />
+        <ChannelSelect
+          channels={channels}
+          value={values.channelId}
+          onChange={(channelId) => change({ channelId })}
+        />
       </FormRow>
 
       <MessageEditor
@@ -255,7 +345,8 @@ export default function NoticeEditor({
         fixedText={{
           value: values.aiText,
           // Não marca o formulário como alterado: a mensagem é salva sozinha (commitAiText).
-          onChange: (aiText) => setValues((current) => ({ ...current, aiText })),
+          onChange: (aiText) =>
+            setValues((current) => ({ ...current, aiText })),
           onCommit: (aiText) => void commitAiText(aiText),
           status: aiTextStatus,
         }}
@@ -267,12 +358,21 @@ export default function NoticeEditor({
         </ErrorText>
       )}
       <Style.Actions>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Salvando…" : "Salvar"}
+        <Button $variant="save" type="submit" disabled={pending}>
+          💾
+          <span>{pending ? "Salvando…" : "Salvar"}</span>
         </Button>
         {notice && (
-          <Button type="button" $variant="danger" disabled={pending} onClick={() => void remove()}>
-            Excluir
+          <Button
+            type="button"
+            $variant="danger"
+            disabled={pending}
+            onClick={() => void remove()}
+            aria-label="Excluir"
+            title="Excluir"
+          >
+            🗑️
+            <span>Excluir</span>
           </Button>
         )}
         <Link to="/agenda">Ver na agenda →</Link>
@@ -302,7 +402,10 @@ function withoutId(notice: Notice): NoticeInput {
     baseText: notice.baseText,
     mentions: notice.mentions,
     imageFile: notice.imageFile,
-    aiText: notice.aiText === null ? null : markersToNames(notice.aiText, notice.mentions),
+    aiText:
+      notice.aiText === null
+        ? null
+        : markersToNames(notice.aiText, notice.mentions),
   };
 }
 
@@ -322,8 +425,15 @@ function exampleFor(values: NoticeInput, date: RegExpExecArray | null) {
   let years: number | null = null;
   if (values.recurrence === "YEARLY" && year !== null && date) {
     const now = new Date();
-    const thisYear = new Date(now.getFullYear(), Number(date[2]) - 1, Number(date[3]));
-    const target = thisYear < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? now.getFullYear() + 1 : now.getFullYear();
+    const thisYear = new Date(
+      now.getFullYear(),
+      Number(date[2]) - 1,
+      Number(date[3]),
+    );
+    const target =
+      thisYear < new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        ? now.getFullYear() + 1
+        : now.getFullYear();
     years = target - year > 0 ? target - year : null;
   }
   const placeholderValues = {
@@ -331,5 +441,9 @@ function exampleFor(values: NoticeInput, date: RegExpExecArray | null) {
     Anos: years === null ? "" : yearsLabel(years),
     Data: dayMonth,
   };
-  return { text: fillPlaceholders(values.baseText, placeholderValues), values: placeholderValues, years };
+  return {
+    text: fillPlaceholders(values.baseText, placeholderValues),
+    values: placeholderValues,
+    years,
+  };
 }

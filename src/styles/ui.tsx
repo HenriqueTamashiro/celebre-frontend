@@ -45,7 +45,10 @@ export const CardHeader = styled.div`
  * Variantes: primary (amarelo), ghost (contorno roxo), danger (contorno vermelho).
  * `$variant`: o "$" diz ao styled-components para NÃO repassar a prop ao HTML.
  */
-export const Button = styled.button<{ $variant?: "primary" | "ghost" | "danger"; $block?: boolean }>`
+export const Button = styled.button<{
+  $variant?: "primary" | "ghost" | "danger" | "save";
+  $block?: boolean;
+}>`
   border: 1px solid transparent;
   border-radius: 8px;
   padding: 9px 18px;
@@ -86,11 +89,38 @@ export const Button = styled.button<{ $variant?: "primary" | "ghost" | "danger";
   ${({ $variant, theme }) =>
     $variant === "danger" &&
     css`
+      flex-direction: column;
+      gap: 2px;
+      padding: 2px 5px;
       background: ${theme.colors.surface};
-      border-color: ${theme.colors.danger}66;
-      color: ${theme.colors.danger};
+      font-size: large;
+      color: ${theme.colors.primary};
+
+      span {
+        font-size: 0.75rem;
+        color: ${theme.colors.danger};
+      }
       &:hover:not(:disabled) {
         background: ${theme.colors.danger}12;
+      }
+    `}
+
+  ${({ $variant, theme }) =>
+    $variant === "save" &&
+    css`
+      flex-direction: column;
+      gap: 2px;
+      padding: 2px 5px;
+      background: ${theme.colors.surface};
+      font-size: large;
+
+      span {
+        font-size: 0.75rem;
+        color: ${theme.colors.primary};
+      }
+
+      &:hover:not(:disabled) {
+        background: ${theme.colors.primarySoft};
       }
     `}
 `;
@@ -212,7 +242,10 @@ export const SectionTitle = styled.h3`
 /** Linha de campos que se ajusta à largura: 4 colunas no desktop, 1 no celular. */
 export const FormRow = styled.div<{ $columns?: number }>`
   display: grid;
-  grid-template-columns: repeat(${({ $columns }) => $columns ?? 2}, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    ${({ $columns }) => $columns ?? 2},
+    minmax(0, 1fr)
+  );
   /* start: um campo com dica embaixo não estica nem desalinha os vizinhos. */
   align-items: start;
   gap: 12px;
@@ -255,7 +288,11 @@ export const StatusBadge = styled.span<{ $on: boolean }>`
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 700;
-  border: 1px solid ${({ theme, $on }) => ($on ? theme.colors.accentBorder : theme.colors.borderStrong)};
-  background: ${({ theme, $on }) => ($on ? theme.colors.accentSoft : theme.colors.surface)};
-  color: ${({ theme, $on }) => ($on ? theme.colors.onAccent : theme.colors.textMuted)};
+  border: 1px solid
+    ${({ theme, $on }) =>
+      $on ? theme.colors.accentBorder : theme.colors.borderStrong};
+  background: ${({ theme, $on }) =>
+    $on ? theme.colors.accentSoft : theme.colors.surface};
+  color: ${({ theme, $on }) =>
+    $on ? theme.colors.onAccent : theme.colors.textMuted};
 `;

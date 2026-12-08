@@ -136,6 +136,28 @@ export const Actions = styled.div`
   border-top: 1px solid ${({ theme }) => theme.colors.border};
 
   a {
+    margin-left: auto;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  p {
+    font-size: 0.85rem;
+  }
+`;
+
+export const ActionsUpper = styled.div`
+  display: flex;
+
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+
+  a {
     font-weight: 600;
     font-size: 0.9rem;
   }

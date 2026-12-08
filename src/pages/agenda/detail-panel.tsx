@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import FormatToolbar from "../../components/format-toolbar";
+import { formatShortcut } from "../../components/format-toolbar/format-field";
+import FormattedText from "../../components/formatted-text";
 import type { AiTestResult } from "../../services/ai-settings";
 import {
   previewAgendaAi,
@@ -50,6 +53,7 @@ export default function DetailPanel({
   const [round, setRound] = useState(0);
   /** Texto sendo editado. null: fora do modo de edição. */
   const [draft, setDraft] = useState<string | null>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -148,12 +152,15 @@ export default function DetailPanel({
           <Field>
             Mensagem só deste dia
             <textarea
+              ref={draftRef}
               rows={6}
               value={draft}
               maxLength={MAX_MESSAGE_LENGTH}
               onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => formatShortcut(event, setDraft)}
               autoFocus
             />
+            <FormatToolbar targetRef={draftRef} onChange={setDraft} />
             <small>
               Sai exatamente este texto, sem a IA, só em {longDate(item.date)}. A celebração e os outros dias
               não mudam.
@@ -183,7 +190,7 @@ export default function DetailPanel({
               <span>{item.postedAt ? timeOf(item.postedAt) : item.time}</span>
             </Style.BubbleHeader>
             <p aria-busy={loading}>
-              {wantsAiExample && !aiExample ? "Gerando um exemplo com a IA…" : shownMessage}
+              {wantsAiExample && !aiExample ? "Gerando um exemplo com a IA…" : <FormattedText text={shownMessage} />}
             </p>
           </Style.Bubble>
           <Style.Note>
@@ -206,7 +213,9 @@ export default function DetailPanel({
           {wantsAiExample && aiExample && (
             <details>
               <Style.PromptTitle as="summary">Texto-base (usado se a IA falhar)</Style.PromptTitle>
-              <Style.Prompt>{item.message}</Style.Prompt>
+              <Style.Prompt>
+                <FormattedText text={item.message} />
+              </Style.Prompt>
             </details>
           )}
 

@@ -10,6 +10,9 @@ import {
   type Mention,
 } from "../../services/celebrations";
 import { getEmployeeTable } from "../../services/employees";
+import FormatToolbar from "../format-toolbar";
+import { formatShortcut } from "../format-toolbar/format-field";
+import FormattedText from "../formatted-text";
 import { Button, Chip, ChipList, ErrorText, Field, Muted, SectionTitle, Toggle } from "../../styles/ui";
 import * as Style from "./styled";
 
@@ -362,8 +365,10 @@ export default function MessageEditor({
                 maxLength={2000}
                 value={fixedText.value}
                 onChange={(event) => fixedText.onChange(event.target.value)}
+                onKeyDown={(event) => formatShortcut(event, fixedText.onChange)}
                 autoFocus
               />
+              <FormatToolbar targetRef={fixedTextRef} onChange={fixedText.onChange} />
               <ChipList aria-label="Marcar pessoas">
                 <Chip
                   type="button"
@@ -381,7 +386,9 @@ export default function MessageEditor({
             <Style.Example aria-busy={previewing} role="status">
               {previewing
                 ? "Gerando a mensagem com a IA…"
-                : (fixedText.value ?? "Nenhuma mensagem gerada ainda. Sem ela, a IA escreve uma na hora de publicar.")}
+                : fixedText.value !== null
+                  ? <FormattedText text={fixedText.value} />
+                  : "Nenhuma mensagem gerada ainda. Sem ela, a IA escreve uma na hora de publicar."}
               {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
             </Style.Example>
           )}
@@ -451,7 +458,7 @@ export default function MessageEditor({
             </Style.PreviewResult>
           ) : (
             <Style.Example aria-busy={previewing} role="status">
-              {preview?.ok ? preview.text : "Gerando um exemplo com a IA…"}
+              {preview?.ok ? <FormattedText text={preview.text} /> : "Gerando um exemplo com a IA…"}
               {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
             </Style.Example>
           )}
@@ -498,14 +505,20 @@ export default function MessageEditor({
               value={values.baseText}
               onFocus={() => (lastFocused.current = "baseText")}
               onChange={(event) => onChange({ baseText: event.target.value })}
+              onKeyDown={(event) => formatShortcut(event, (baseText) => onChange({ baseText }))}
             />
+            <FormatToolbar targetRef={baseTextRef} onChange={(baseText) => onChange({ baseText })} />
           </Field>
           <div>
             <Style.ExampleLabel>
               {values.useAi ? "Exemplo do texto-base (se a IA falhar)" : "Exemplo"}
             </Style.ExampleLabel>
             <Style.Example>
-              {example === null ? "Sem exemplo: ninguém tem essa data preenchida ainda." : withMentionNames(example)}
+              {example === null ? (
+                "Sem exemplo: ninguém tem essa data preenchida ainda."
+              ) : (
+                <FormattedText text={withMentionNames(example)} />
+              )}
               {values.imageFile && <Style.ExampleImage src={imageUrl(values.imageFile)} alt="Imagem do post" />}
             </Style.Example>
             {exampleHint && <Style.Hint>{exampleHint}</Style.Hint>}
