@@ -176,7 +176,7 @@ export default function AppLayout() {
           </Style.User>
         </Style.TopBar>
 
-        <Style.Main $wide={pathname.startsWith("/agenda")}>
+        <Style.Main $wide={pathname.startsWith("/agenda") || pathname.startsWith("/celebracoes")}>
           <Outlet context={{ profile } satisfies LayoutContext} />
         </Style.Main>
       </Style.Content>

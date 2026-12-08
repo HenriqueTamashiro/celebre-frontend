@@ -240,7 +240,10 @@ export const IconButton = styled.button`
   }
 `;
 
-/** `$wide`: páginas que aproveitam a tela toda (a Agenda, com o calendário redimensionável). */
+/**
+ * `$wide`: páginas que aproveitam a tela toda (a Agenda, com o calendário redimensionável;
+ * Celebrações, com a coluna de publicações pendentes). Elas limitam a própria largura.
+ */
 export const Main = styled.main<{ $wide?: boolean }>`
   width: 100%;
   max-width: ${({ $wide }) => ($wide ? "none" : "1120px")};

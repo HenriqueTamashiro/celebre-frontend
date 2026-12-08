@@ -5,6 +5,7 @@ import { useApiResource } from "../../hooks/useApiResource";
 import { getAiSettings, type AiSettings } from "../../services/ai-settings";
 import {
   listTemplates,
+  listUpcoming,
   type CelebrationTemplate,
 } from "../../services/celebrations";
 import {
@@ -14,6 +15,8 @@ import {
 import { getEmployeeTable, type EmployeeTable } from "../../services/employees";
 import { Button, StatusBadge } from "../../styles/ui";
 import TemplateEditor from "./editor";
+import PendingPublications, { PENDING_DAYS } from "./pending";
+import * as PendingStyle from "./pending-styled";
 import * as Style from "./styled";
 
 interface PageData {
@@ -32,6 +35,11 @@ async function loadPage(signal: AbortSignal): Promise<PageData> {
     getAiSettings(signal),
   ]);
   return { templates, table, channels, ai };
+}
+
+/** Publicações pendentes de todas as celebrações: carrega à parte, sem atrasar o formulário. */
+function loadUpcoming(signal: AbortSignal) {
+  return listUpcoming(PENDING_DAYS, signal);
 }
 
 /**
@@ -61,6 +69,8 @@ function CelebrationsView({ initial }: { initial: PageData }) {
       : (initial.templates[0]?.id ?? NEW),
   );
   const [dirty, setDirty] = useState(false);
+  // Salvar ou excluir muda as datas: a lista de pendentes é recarregada.
+  const upcoming = useApiResource(loadUpcoming);
 
   const presets = templates.filter((template) => template.preset);
   const custom = templates.filter((template) => !template.preset);
@@ -109,6 +119,7 @@ function CelebrationsView({ initial }: { initial: PageData }) {
     );
     setDirty(false);
     setSelectedId(template.id);
+    upcoming.reload();
   }
 
   function removed(id: string) {
@@ -116,6 +127,7 @@ function CelebrationsView({ initial }: { initial: PageData }) {
     setTemplates(rest);
     setDirty(false);
     setSelectedId(rest[0]?.id ?? NEW);
+    upcoming.reload();
   }
 
   const item = (template: CelebrationTemplate) => (
@@ -136,7 +148,7 @@ function CelebrationsView({ initial }: { initial: PageData }) {
   );
 
   return (
-    <Style.Layout>
+    <PendingStyle.PageLayout>
       <Style.Sidebar aria-label="Celebrações">
         <Style.SidebarHeader>
           <h1>Celebrações</h1>
@@ -167,20 +179,34 @@ function CelebrationsView({ initial }: { initial: PageData }) {
         )}
       </Style.Sidebar>
 
-      <Style.EditorSlot ref={editorRef}>
-        {/* key: trocar de celebração recria o formulário com os valores dela. */}
-        <TemplateEditor
-          key={selectedId}
-          template={selected}
-          fields={initial.table.fields}
-          employees={initial.table.employees}
-          channels={initial.channels}
-          ai={initial.ai}
-          onDirtyChange={setDirty}
-          onSaved={saved}
-          onDeleted={removed}
-        />
-      </Style.EditorSlot>
-    </Style.Layout>
+      {/*
+        Pendentes: em tela larga, a 3ª coluna; em tela estreita/celular, o botão `openButton`
+        acima do formulário, que abre uma janela. key: trocar de celebração fecha a janela.
+      */}
+      <PendingPublications
+        key={selectedId}
+        template={selected}
+        upcoming={upcoming.state}
+        onRetry={upcoming.reload}
+      >
+        {(openButton) => (
+          <Style.EditorSlot ref={editorRef}>
+            {openButton}
+            {/* key: trocar de celebração recria o formulário com os valores dela. */}
+            <TemplateEditor
+              key={selectedId}
+              template={selected}
+              fields={initial.table.fields}
+              employees={initial.table.employees}
+              channels={initial.channels}
+              ai={initial.ai}
+              onDirtyChange={setDirty}
+              onSaved={saved}
+              onDeleted={removed}
+            />
+          </Style.EditorSlot>
+        )}
+      </PendingPublications>
+    </PendingStyle.PageLayout>
   );
 }

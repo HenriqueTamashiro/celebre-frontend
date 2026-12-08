@@ -1,4 +1,5 @@
-import { useCallback, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useSearchParams } from "react-router-dom";
 import FloatingWindow from "../../components/floating-window";
 import LoadState from "../../components/load-state";
 import { useApiResource } from "../../hooks/useApiResource";
@@ -50,12 +51,26 @@ function saveZoom(value: number): void {
  * um funcionário ou um anúncio; clicar abre uma janela com a mensagem, o canal e o prompt.
  */
 export default function Agenda() {
-  const [start, setStart] = useState(() => startOfWeek(new Date()));
+  // "/agenda?dia=2026-12-11&item=<key>" (ex.: "Ver na agenda" em Celebrações): abre a semana
+  // daquele dia, com a janela do item aberta. Só vale na chegada: navegar esquece o item.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [focus, setFocus] = useState(() => focusFrom(searchParams));
+  const [start, setStart] = useState(() => startOfWeek(focus ? fromIso(focus.date) : new Date()));
   const [zoom, setZoom] = useState(loadZoom);
   const from = toIso(start);
   const to = toIso(addDays(start, DAYS - 1));
   const load = useCallback((signal: AbortSignal) => getAgenda(from, to, signal), [from, to]);
   const { state, reload } = useApiResource(load);
+
+  // Tira ?dia= e ?item= da URL: recarregar a página volta à semana atual.
+  useEffect(() => {
+    if (searchParams.has("dia") || searchParams.has("item")) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  function goTo(next: Date) {
+    setFocus(null);
+    setStart(next);
+  }
 
   function changeZoom(next: number) {
     const value = Math.min(ZOOMS.length - 1, Math.max(0, next));
@@ -89,13 +104,13 @@ export default function Agenda() {
             </button>
           </Style.ZoomControl>
           <Style.Navigation>
-            <Button type="button" $variant="ghost" aria-label="Semanas anteriores" onClick={() => setStart(addDays(start, -DAYS))}>
+            <Button type="button" $variant="ghost" aria-label="Semanas anteriores" onClick={() => goTo(addDays(start, -DAYS))}>
               ‹
             </Button>
-            <Button type="button" $variant="ghost" onClick={() => setStart(startOfWeek(new Date()))}>
+            <Button type="button" $variant="ghost" onClick={() => goTo(startOfWeek(new Date()))}>
               Hoje
             </Button>
-            <Button type="button" $variant="ghost" aria-label="Próximas semanas" onClick={() => setStart(addDays(start, DAYS))}>
+            <Button type="button" $variant="ghost" aria-label="Próximas semanas" onClick={() => goTo(addDays(start, DAYS))}>
               ›
             </Button>
           </Style.Navigation>
@@ -110,6 +125,7 @@ export default function Agenda() {
             start={start}
             items={items}
             zoom={ZOOMS[zoom]}
+            initialSelectedKey={focus?.key ? `${focus.key}|${focus.date}` : null}
           />
         )}
       </LoadState>
@@ -117,9 +133,20 @@ export default function Agenda() {
   );
 }
 
-function Calendar({ start, items: loaded, zoom }: { start: Date; items: AgendaItem[]; zoom: (typeof ZOOMS)[number] }) {
+function Calendar({
+  start,
+  items: loaded,
+  zoom,
+  initialSelectedKey,
+}: {
+  start: Date;
+  items: AgendaItem[];
+  zoom: (typeof ZOOMS)[number];
+  /** Item que já abre selecionado (veio de um link com ?dia=&item=). */
+  initialSelectedKey: string | null;
+}) {
   const today = toIso(new Date());
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(initialSelectedKey);
   const [expanded, setExpanded] = useState<string | null>(null);
   // Itens que mudaram depois de carregar (ex.: mensagem editada no painel), sem recarregar tudo.
   const [changed, setChanged] = useState<Record<string, AgendaItem>>({});
@@ -222,6 +249,13 @@ function Calendar({ start, items: loaded, zoom }: { start: Date; items: AgendaIt
       )}
     </>
   );
+}
+
+/** ?dia=2026-12-11&item=<key> → { date, key }. Data em outro formato: ignora o link. */
+function focusFrom(params: URLSearchParams): { date: string; key: string | null } | null {
+  const date = params.get("dia");
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(fromIso(date).getTime())) return null;
+  return { date, key: params.get("item") };
 }
 
 /** Mesmo funcionário pode ter duas celebrações no dia: a chave junta ocorrência e dia. */

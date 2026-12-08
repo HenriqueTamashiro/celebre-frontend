@@ -33,3 +33,11 @@ export function greeting(hour = new Date().getHours()): string {
   if (hour < 12) return "Bom dia";
   return hour < 18 ? "Boa tarde" : "Boa noite";
 }
+
+/**
+ * Link da Agenda já aberta num item: "/agenda?dia=2026-12-11&item=<key>" → a semana de
+ * 11/12, com a janela daquele item aberta.
+ */
+export function agendaLinkOf(item: { date: string; key: string }): string {
+  return `/agenda?${new URLSearchParams({ dia: item.date, item: item.key }).toString()}`;
+}

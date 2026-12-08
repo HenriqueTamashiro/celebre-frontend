@@ -8,7 +8,7 @@ import {
   type AgendaItem,
 } from "../../services/celebrations";
 import { Button, ErrorText, Field, Muted, Tag } from "../../styles/ui";
-import { timeOf } from "../../utils/celebration-format";
+import { agendaLinkOf, timeOf } from "../../utils/celebration-format";
 import { longDate, toIso, yearsLabel } from "../../utils/dates";
 import * as Style from "./styled";
 
@@ -31,10 +31,13 @@ const MAX_MESSAGE_LENGTH = 2000;
 export default function DetailPanel({
   item,
   onChange,
+  from = "agenda",
 }: {
   item: AgendaItem;
   /** Recebe o item atualizado depois de salvar ou remover a mensagem do dia. */
   onChange: (item: AgendaItem) => void;
+  /** Quem abriu a janela. Na tela de celebrações, o link leva à Agenda (não à própria celebração). */
+  from?: "agenda" | "celebrations";
 }) {
   const [copied, setCopied] = useState<"message" | "prompt" | null>(null);
   const wantsAiExample = item.writtenBy === "ai" && !item.postedAt;
@@ -112,7 +115,10 @@ export default function DetailPanel({
   }
 
   // ?id= diz qual item a tela de celebrações/anúncios deve abrir (sem ele, abre o primeiro).
-  const edit = item.templateId
+  const edit =
+    from === "celebrations"
+      ? { to: agendaLinkOf(item), label: "Ver na agenda" }
+      : item.templateId
     ? { to: `/celebracoes?id=${encodeURIComponent(item.templateId)}`, label: "Editar celebração" }
     : {
         to: item.noticeId ? `/anuncios?id=${encodeURIComponent(item.noticeId)}` : "/anuncios",
