@@ -83,6 +83,10 @@ const MAX_PROMPT_LENGTH = 2000;
 /** Variáveis do pedido editável; o backend troca cada uma na hora de publicar. */
 const PROMPT_VARIABLES = [
   { name: "Ocasião", hint: "O que está sendo celebrado (ex.: aniversário de uma pessoa do time)" },
+  {
+    name: "Sobre a pessoa",
+    hint: "Primeiro nome, cargo e tempo de casa (ex.: primeiro nome: Beatriz; cargo: Desenvolvedora; tempo de casa: 6 anos)",
+  },
   { name: "Orientações", hint: "O campo Orientações para a IA" },
   { name: "Texto-base", hint: "O texto-base, com o nome trocado por {pessoa}" },
   { name: "Tom", hint: "Um dos tons, sorteado a cada publicação" },
