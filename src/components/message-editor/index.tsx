@@ -84,6 +84,10 @@ const MAX_PROMPT_LENGTH = 2000;
 const PROMPT_VARIABLES = [
   { name: "Ocasião", hint: "O que está sendo celebrado (ex.: aniversário de uma pessoa do time)" },
   {
+    name: "Data e época",
+    hint: "O dia e a época no Brasil (ex.: 10 de dezembro (no Brasil: primavera; época de Natal e fim de ano))",
+  },
+  {
     name: "Sobre a pessoa",
     hint: "Primeiro nome, cargo e tempo de casa (ex.: primeiro nome: Beatriz; cargo: Desenvolvedora; tempo de casa: 6 anos)",
   },
