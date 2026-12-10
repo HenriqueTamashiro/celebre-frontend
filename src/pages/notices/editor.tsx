@@ -339,6 +339,7 @@ export default function NoticeEditor({
           mentions: values.mentions,
           values: example.values,
           years: example.years,
+          date: example.isoDate,
         }}
         onPreview={previewNoticeAi}
         loadPrompt={noticeAiPrompt}
@@ -423,7 +424,9 @@ function exampleFor(values: NoticeInput, date: RegExpExecArray | null) {
   const year = date && date[1] !== "-" ? Number(date[1]) : null;
   const dayMonth = date ? `${date[3]}/${date[2]}` : "";
   let years: number | null = null;
-  if (values.recurrence === "YEARLY" && year !== null && date) {
+  // Próximo dia em que o anúncio sai: a IA usa para acertar a época do ano.
+  let isoDate: string | null = null;
+  if (date) {
     const now = new Date();
     const thisYear = new Date(
       now.getFullYear(),
@@ -434,7 +437,9 @@ function exampleFor(values: NoticeInput, date: RegExpExecArray | null) {
       thisYear < new Date(now.getFullYear(), now.getMonth(), now.getDate())
         ? now.getFullYear() + 1
         : now.getFullYear();
-    years = target - year > 0 ? target - year : null;
+    const yearly = values.recurrence === "YEARLY";
+    isoDate = `${yearly || year === null ? target : year}-${date[2]}-${date[3]}`;
+    if (yearly && year !== null) years = target - year > 0 ? target - year : null;
   }
   const placeholderValues = {
     Título: title,
@@ -445,5 +450,6 @@ function exampleFor(values: NoticeInput, date: RegExpExecArray | null) {
     text: fillPlaceholders(values.baseText, placeholderValues),
     values: placeholderValues,
     years,
+    isoDate,
   };
 }

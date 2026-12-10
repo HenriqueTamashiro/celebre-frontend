@@ -172,6 +172,8 @@ export interface AiPreviewInput {
   mentions: Mention[];
   values: Record<string, string>;
   years: number | null;
+  /** Dia do exemplo ("2026-12-10"): sem ele a IA não sabe a época do ano. */
+  date?: string | null;
 }
 
 export const previewCelebrationAi = (input: AiPreviewInput) =>

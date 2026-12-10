@@ -255,6 +255,7 @@ export default function TemplateEditor({
           mentions: values.mentions,
           values: example?.values ?? {},
           years: example?.years ?? null,
+          date: example?.isoDate ?? null,
         }}
         onPreview={previewCelebrationAi}
         loadPrompt={celebrationAiPrompt}
@@ -348,6 +349,7 @@ function exampleFor(values: CelebrationTemplateInput, employees: Employee[], fie
   return {
     name: first.employee.name,
     date: dayMonth,
+    isoDate: first.date,
     years,
     values: placeholderValues,
     text: fillPlaceholders(values.baseText, placeholderValues),

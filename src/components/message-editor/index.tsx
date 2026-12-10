@@ -599,7 +599,7 @@ export default function MessageEditor({
               onChange={(event) => onChange({ aiInstructions: event.target.value })}
             />
             <small>
-              {(values.aiInstructions ?? "").length}/500 · A IA nunca recebe o nome da pessoa; frases com links,
+              {(values.aiInstructions ?? "").length}/500 · A IA recebe só o primeiro nome (o completo vira @menção); frases com links,
               @menções ou longas demais são descartadas.
             </small>
           </Field>
